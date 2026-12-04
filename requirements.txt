@@ -1,3 +1,4 @@
 # 七星启动器后端运行依赖（源码态运行时安装；打包态已由 PyInstaller 收集进 exe）
 # 安装：python -m pip install -r requirements.txt
 Flask>=3.1,<4
+Pillow>=10.0,<12
