@@ -1,0 +1,44 @@
+{
+  "name": "seven-stars-shell",
+  "version": "1.0.0",
+  "description": "七星启动器桌面壳（Electron）",
+  "author": "Seven Stars",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:dir": "electron-builder --dir",
+    "build:portable": "electron-builder --portable"
+  },
+  "devDependencies": {
+    "electron": "^45.4.1",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.sevenstars.launcher",
+    "productName": "七星启动器",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist/SevenStarsBackend.exe",
+        "to": "core/SevenStarsBackend.exe"
+      },
+      {
+        "from": "../dist/picker_daemon.exe",
+        "to": "core/picker_daemon.exe"
+      }
+    ],
+    "win": {
+      "target": [
+        "dir"
+      ],
+      "icon": "icon.png"
+    }
+  }
+}

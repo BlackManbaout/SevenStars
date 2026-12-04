@@ -1,0 +1,30 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ===== Node / Electron =====
+node_modules/
+dist/
+*.asar
+*.exe
+*.app
+
+# ===== 运行时可写数据（用户数据 / 素材 / 日志，不入库）=====
+data/
+backup/
+backend/static/uploads/
+backend/static/ico/
+backend/static/music/
+web/data/
+*.log
+*.err
+*.bak-*
+
+# ===== 编辑器 / 系统 =====
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

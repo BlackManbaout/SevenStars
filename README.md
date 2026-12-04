@@ -1,0 +1,132 @@
+# 七星启动器（SevenStars）
+
+Windows 桌面「第二桌面」启动器：Electron 透明 overlay 壳窗 + Flask 后端（ctypes 原生层级 / 鼠标穿透），本地回环通信，整目录可拷贝迁移，不依赖写死的安装盘符或当前用户名。附带一个浏览器等效网页版薄服务。
+
+> 仅支持 Windows。后端窗口层级与系统采集走 Windows ctypes 原生调用；Python 运行时仅依赖 Flask（及其传递依赖）与 Pillow。
+
+## 目录结构
+
+```
+SevenStars/
+├── backend/                      # 【后端权威源码】Flask 应用
+│   ├── app.py                    #   路由 / 数据模型 / 路径解析 / ctypes 层级
+│   ├── diagnostics.py             #   数据与路径体检
+│   ├── 诊断报告.cmd
+│   ├── templates/index.html
+│   └── static/                   #   app.js、style.css、katex/
+├── shell/                        # 【壳权威源码】Electron 主进程（打包进 app.asar）
+│   ├── main.js                   #   窗口 / 托盘 / 全局快捷键 / 后端拉起 / IPC
+│   ├── preload.js
+│   ├── package.json
+│   └── icon.png
+├── py/
+│   ├── picker_daemon.py          # 文件选择守护进程源码
+│   └── pick_local.py
+├── tools/                        # 审计 / 体检辅助脚本（不参与运行）
+├── start/启动器(推荐).bat         # 源码态启动入口（自动探测 Python、安装 Flask）
+├── scripts/                      # 打包 / 校验脚本（spec、asar、图标生成、校验）
+├── web/                          # 等效网页版薄服务（Flask 反向代理，共用同一后端）
+├── requirements.txt              # 后端 Python 依赖
+├── LICENSE                       # MIT
+└── THIRD_PARTY_NOTICES.md         # 第三方开源项目与许可清单
+```
+
+## 源码态运行
+
+### 1. 后端（Flask）
+
+```powershell
+# 安装依赖（仅 Flask；其传递依赖随装）
+python -m pip install -r requirements.txt
+
+# 直接运行后端源码（模板 / 静态资源相对 app.py 所在目录解析）
+python backend\app.py
+```
+
+默认监听 `http://127.0.0.1:5000`，优先用 Microsoft Edge 自动打开（未安装 Edge 时回退系统默认浏览器）。
+
+### 2. 壳（Electron，开发态）
+
+```powershell
+cd shell
+npm install        # 安装 electron / electron-builder
+npm start          # 等价 electron .
+```
+
+开发态壳通过环境变量 `SEVEN_STARS_PYTHON` 指定解释器；未指定时按 `python` → `py` → `%LOCALAPPDATA%\Programs\Python\Python3xx` 顺序探测。
+
+### 3. 一键入口
+
+`start\启动器(推荐).bat`：自动探测 Python、缺 Flask 时自动安装、清理旧 Python 实例、拉起后端并打开浏览器。
+
+### 4. 网页版（浏览器访问，共用同一后端）
+
+```powershell
+cd web
+pip install -r requirements.txt
+python app.py      # 默认 http://127.0.0.1:5050
+```
+
+薄服务只做「页面同源托管 + 接口 / 素材反向代理」，不复制后端业务逻辑；数据与素材全部来自本机正在运行的后端。详见 `web/README.md`。
+
+## 打包流程
+
+> 打包产物输出到 `dist/`；部署时把 `SevenStarsBackend.exe`、`picker_daemon.exe` 放入运行目录 `resources\backend\`，`app.asar` 放入运行目录 `resources\`。
+
+### 后端主包
+
+```powershell
+python -m PyInstaller scripts\backend-pkg.spec --noconfirm `
+  --distpath dist --workpath build_tmp
+```
+
+### 文件选择守护进程
+
+```powershell
+python -m PyInstaller scripts\picker.spec --noconfirm `
+  --distpath dist --workpath build_tmp
+```
+
+### 壳 app.asar
+
+将 `shell/` 下的 `main.js`、`preload.js`、`package.json`、`icon.png`（排除 `*.bak-*` 备份）打包为 `dist/app.asar`：
+
+```powershell
+node scripts\asar-pack.js
+```
+
+### 部署前停进程
+
+覆盖产物前先结束：`SevenStarsBackend`、`七星启动器`、`picker_daemon`。
+
+## 环境变量（均有默认值，无需设置即可运行）
+
+| 变量 | 作用 | 默认 |
+|------|------|------|
+| `SEVEN_STARS_PORT` | 后端监听端口 / 壳回连端口（两端一致） | `5000` |
+| `SEVEN_STARS_HOST` | 后端监听地址，默认仅本机回环 | `127.0.0.1` |
+| `SEVEN_STARS_OPEN_BROWSER` | `1` 时打包态启动后自动打开浏览器（网页版 `--web` 等价） | 关 |
+| `SEVEN_STARS_ROOT` | 可写数据根目录（数据 / 备份 / 上传素材 / 音乐 / 日志）；只读介质兜底 `%APPDATA%\SevenStars` | 便携根目录 |
+| `SEVEN_STARS_PYTHON` | 开发态指定 Python 解释器绝对路径 | 自动探测 |
+| `SEVEN_STARS_HOTKEY` | 壳窗显隐全局快捷键 | `CommandOrControl+Alt+S` |
+| `SEVEN_STARS_NAV_PREFIX` | 全局导航组合键前缀 | `Ctrl+Shift+` |
+| `STARS_ENABLE_GPU` | `1` 时启用 GPU 合成；默认软件渲染 | 软件渲染 |
+| `STARS_OPAQUE` | `1` 时窗口不透明（调试用） | 透明 |
+| `SHELL_DEBUG` | `1` 时打开渲染进程 DevTools | 关 |
+| `STARS_LEGACY_ROOTS` | 分号分隔的历史包根目录，用于兼容旧 data.json 残留绝对路径 | 空 |
+
+## 可移植性说明
+
+- **路径解析**：打包态按 `sys.executable` / `sys._MEIPASS` / `process.resourcesPath` / `process.execPath` 定位资源；源码态按 `__file__` / `__dirname` 定位。无写死的安装盘符、安装目录或当前用户名。
+- **用户目录**：一律通过 `USERPROFILE`、`LOCALAPPDATA`、`APPDATA`、`ProgramData`、`PUBLIC`、`TEMP` 等环境变量获取。
+- **数据与素材不打入包**：上传壁纸 / 头像 / 封面 / 音乐 / 运行日志落在便携根目录，随目录一起迁移（已在 `.gitignore` 中排除，不入库）。
+- **端口冲突**：默认 5000；被占用时设置 `SEVEN_STARS_PORT` 换端口，壳与后端自动对齐。
+
+## 本地工具 / 数据说明
+
+- 应用卡片、整合包软件清单、Wallpaper Engine 放行规则属于本机功能数据；骨架在新机器上可独立启动，这些条目需按本机软件重新指向。
+- `tools/` 下为数据审计与路由体检脚本，不参与产品运行。
+
+## 许可
+
+源码以 **MIT** 许可发布，见 [`LICENSE`](./LICENSE)；第三方组件与字体的许可证见 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。

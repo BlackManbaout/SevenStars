@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>七星启动器</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
+<link rel="stylesheet" href="/static/style.css?v=20261203b187">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+<link rel="stylesheet" href="/static/katex/katex.min.css">
+<script src="/static/katex/katex.min.js"></script>
+</head>
+<body>
+
+<div class="wallpaper-container">
+  <div class="wallpaper-image" id="wallpaperImage"></div>
+  <video class="wallpaper-video" id="wallpaperVideo" autoplay muted loop playsinline preload="auto"></video>
+</div>
+<div class="wallpaper-mask"></div>
+
+<nav class="side-dock" id="sideDock"></nav>
+<nav class="side-dock-right" id="sideDockRight"></nav>
+<div class="scroll-tip" id="scrollTip">按 S 下滑 ↓</div>
+<div class="restore-widget" id="restoreWidget" title="恢复挂起的网页"><span class="rw-icon">🌐</span><span class="rw-label">恢复网页</span><span id="restoreCount" style="font-size:10px;position:absolute;top:-5px;right:-5px;background:var(--danger);color:#fff;border-radius:50%;padding:1px 5px;display:none;">0</span></div>
+
+<header class="topbar">
+  <div class="brand"><button class="sun-icon" id="sunIcon" type="button" title="七星 · 右键设置" aria-label="七星"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><polyline class="mark-line" points="6,9 10,8 11,12 7,13 13,11 16,9 18,6"/><circle class="mark-star mark-main" style="--dx:6px;--dy:1px;--d:0s" cx="6" cy="9" r="3.6"/><circle class="mark-star" style="--dx:2px;--dy:2px;--d:.05s" cx="10" cy="8" r="2.6"/><circle class="mark-star" style="--dx:1px;--dy:-2px;--d:.1s" cx="11" cy="12" r="2.6"/><circle class="mark-star" style="--dx:5px;--dy:-3px;--d:.15s" cx="7" cy="13" r="2.6"/><circle class="mark-star" style="--dx:-1px;--dy:-1px;--d:.2s" cx="13" cy="11" r="2.6"/><circle class="mark-star" style="--dx:-4px;--dy:1px;--d:.25s" cx="16" cy="9" r="2.6"/><circle class="mark-star mark-tip" style="--dx:-6px;--dy:4px;--d:.3s" cx="18" cy="6" r="2.6"/></svg></button><span class="brand-text"><span class="brand-main">七星</span><span class="brand-sub">SEVEN STARS · Septem Stellae</span></span><button class="brand-settings" id="brandSettingsBtn" type="button" title="设置" aria-label="设置">⚙</button></div>
+  <div class="search-bar-wrap">
+    <div class="search-bar-inner" id="searchBarInner">
+      <span class="search-bar-icon">🔍</span>
+      <input type="text" class="search-input" id="searchInput" placeholder="搜索应用或全网..." autocomplete="off">
+      <select class="search-engine-select" id="searchEngine">
+        <option value="local">本地</option>
+        <option value="baidu">百度</option>
+        <option value="bing">Bing</option>
+        <option value="google">Google</option>
+      </select>
+    </div>
+    <div class="search-results" id="searchResults"></div>
+  </div>
+
+  <div class="top-actions">
+    <button class="top-btn" id="freeSitesBtn" title="整合包软件">🌐</button>
+    <button class="top-btn" id="notesBtn" title="备忘录">📝</button>
+    <button class="music-btn" id="musicLibBtn" title="音乐库">🎵</button>
+    <button class="top-btn" id="menuBtn" title="推荐网页">☰</button>
+    <div class="api-tip-wrap" id="apiTipWrap">
+      <button class="top-btn" id="settingsBtn" title="设置">⚙<span class="red-dot" id="apiRedDot"></span></button>
+    </div>
+    <div class="user-wrap">
+      <button class="user-btn" id="userBtn" title="个人资料">
+        <span class="avatar" id="userAvatar">👤</span>
+        <span id="userNick">玩家</span>
+      </button>
+      <div class="user-tip" id="userTip">
+        <div class="user-tip-name" id="userTipName">玩家</div>
+        <div class="user-tip-sign" id="userTipSign">这个人很懒，什么都没有留下</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+  <div class="row-title" id="rowTitle">
+    <button class="top-btn sc-title-btn" id="shortcutsBtn" title="快捷键说明">🖊</button>
+    <span id="rowTitleText">全部应用</span>
+  </div>
+  <div class="carousel" id="appRow"></div>
+</main>
+<audio id="globalAudio"></audio>
+
+<div class="webview-panel" id="webviewPanel">
+  <div class="wv-head" title="按住左侧圆点把手可拖动窗口">
+    <div class="wv-grip" id="wvGrip" title="拖动窗口"></div>
+    <div class="wv-tabs" id="wvTabs" style="display:flex; gap:6px; overflow-x:auto; flex:1; margin-right:10px; align-items:center;"></div>
+    <div class="wv-tools">
+      <span style="font-size:10.5px; color:var(--text-3); margin-right:6px; align-self:center; white-space:nowrap;">挂起后点右侧 🌐 恢复</span>
+      <button class="btn tiny ghost" id="wvBookmarkBtn" style="color:#fbbf24; border-color:rgba(251,191,36,.3)">⭐ 收藏</button>
+      <button class="btn tiny danger" id="wvExternalBtn" style="background:var(--danger);color:#fff;">外部打开 ↗</button>
+      <button class="btn tiny ghost" id="wvRefreshBtn">刷新</button>
+      <button class="btn tiny ghost" id="wvSuspendBtn">挂起</button>
+      <button class="btn tiny ghost" id="wvCloseBtn">关闭 X</button>
+    </div>
+  </div>
+  <div class="wv-address-row">
+    <span class="wv-address-icon">🌐</span>
+    <input type="text" class="wv-address" id="wvAddressInput" placeholder="输入网址或搜索关键词，回车访问" autocomplete="off" spellcheck="false">
+    <button class="wv-nav-btn" id="wvCopyUrlBtn" title="复制当前网址">🚉</button>
+    <button class="wv-nav-btn primary" id="wvGoBtn" title="前往（回车）">→</button>
+  </div>
+  <div class="wv-body"><iframe id="wvFrame" src="about:blank" allow="autoplay; clipboard-read; clipboard-write; microphone; camera; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>
+    <div class="wv-drop-overlay" id="wvDropOverlay"></div>
+    <div class="wv-drop-hint" id="wvDropHint">松开以在此打开网页链接</div>
+  </div>
+  <div class="ai-note">提示：部分网站禁止被嵌入（页面空白或加载失败），必应/谷歌已走本地代理尝试内嵌；仍打不开时请点上方「外部打开 ↗」在系统浏览器中访问。</div>
+</div>
+
+<div class="ai-panel" id="aiPanel">
+  <div class="ai-head">
+    <div class="ai-tabs" id="aiTabs"></div>
+    <div class="ai-tools">
+      <button class="btn tiny ghost" id="aiReloadBtn">刷新</button>
+      <button class="btn tiny ghost" id="aiExternalBtn">新窗口打开</button>
+      <button class="btn tiny ghost" id="aiCloseBtn">关闭</button>
+    </div>
+  </div>
+  <div class="ai-body"><iframe id="aiFrame" src="about:blank" allow="clipboard-read; clipboard-write; microphone; camera" referrerpolicy="no-referrer"></iframe></div>
+  <div class="ai-note">提示：部分站点禁止嵌入，若页面空白请点右上角「新窗口打开」。</div>
+</div>
+
+<div class="modal" id="softwareModal">
+  <div class="modal-box wide">
+    <h2>🧰 整合包软件中心</h2>
+    <p class="hint">直接启动整合包内的软件 / 服务，也可从目录扫描添加新项目。</p>
+    <p class="hint">💡 本地软件 / 服务启动与加载需要一点时间，就绪状态以后台实际进程为准；应用在后台关闭后，右栏标识会在数秒内自动清理。</p>
+    <p class="hint kb-hint">A/D 切换分类 · S 进入喜欢/收藏 · W 返回上级 · W/S 上下、A/D 左右移动条目 · Enter 打开 · ESC / 点击空白关闭</p>
+    <div class="toolbar" id="swToolbar" style="margin-bottom:12px;gap:8px;">
+      <button class="btn primary tiny" id="swAddBtn" type="button">＋ 添加软件</button>
+      <button class="btn ghost tiny" id="swScanBtn" type="button">📂 目录扫描添加</button>
+      <button class="btn ghost tiny" id="swHiddenBtn" type="button">🗂 已隐藏 <span id="swHiddenCount">0</span></button>
+      <button class="btn ghost tiny" id="swBatchBtn" type="button">☑ 批量</button>
+      <button class="btn ghost tiny" id="swCleanBtn" type="button">🧹 清理无效</button>
+      <input type="text" id="swMainSearch" class="sw-search-input" placeholder="🔍 搜索应用 / 项目 / 网页" autocomplete="off">
+    </div>
+    <div id="swHiddenPanel" style="display:none;margin-bottom:12px;"></div>
+    <div class="tabs free-cat-tabs" id="swCatTabs"></div>
+    <div class="tabs free-cat-tabs" id="swMineTabs"></div>
+    <div id="softwareList"></div>
+    <div class="modal-actions"><button class="btn ghost" data-close>关闭</button></div>
+  </div>
+</div>
+
+<div class="modal" id="swEditModal">
+  <div class="modal-box">
+    <h2 id="swEditTitle">添加软件</h2>
+    <label>名称<input type="text" id="swEditName" placeholder="软件名称"></label>
+    <label>描述<input type="text" id="swEditDesc" placeholder="一句话说明用途 / 版本"></label>
+    <label>分类<select id="swEditCat"></select></label>
+    <label>类型
+      <select id="swEditType">
+        <option value="exe">本地程序 (.exe)</option>
+        <option value="bat">批处理脚本 (.bat)</option>
+        <option value="cmd">命令脚本 (.cmd)</option>
+        <option value="folder">文件夹</option>
+        <option value="url">网址</option>
+      </select>
+    </label>
+    <label>本地路径<input type="text" id="swEditPath" placeholder="exe / bat / 文件夹绝对路径"></label>
+    <label>网址 / 服务地址<input type="text" id="swEditUrl" placeholder="网址，或 bat 服务的本地端口 http://127.0.0.1:端口"></label>
+    <label>图标（emoji，可留空）<input type="text" id="swEditIcon" placeholder="🖥️"></label>
+    <div class="modal-actions">
+      <button class="btn ghost" data-close>取消</button>
+      <button class="btn primary" id="swEditConfirm">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="swScanModal">
+  <div class="modal-box wide">
+    <h2>📂 目录扫描添加</h2>
+    <p class="hint sw-scan-tip">① 选择软件所在文件夹（点盘符 / 快捷入口，或直接粘贴路径）→ ② 点「扫描」，自动递归查找并优先列出能启动软件的主程序 → ③ 勾选要添加的软件、改名 / 选分类（置灰的附属工具 / 后台进程默认不勾，需要可手动勾）→ ④ 点「添加所选」。bat / cmd 脚本标记为服务型，入库后用「启动服务」运行。</p>
+    <div class="sw-dir-row">
+      <input type="text" id="swScanDir" placeholder="粘贴软件目录绝对路径" autocomplete="off">
+      <button class="btn primary tiny" id="swScanGo" type="button">🔍 扫描</button>
+      <button class="btn ghost tiny" id="swScanLnkBtn" type="button">🪧 扫描快捷方式</button>
+    </div>
+    <div id="swScanPick" class="sw-scan-pick"></div>
+    <div class="sw-scan-bar" id="swScanBar" style="display:none;">
+      <label class="sw-scan-all"><input type="checkbox" id="swScanAll" checked> 全选</label>
+      <span class="sw-scan-count" id="swScanCount"></span>
+    </div>
+    <div id="swScanList"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" data-close>取消</button>
+      <button class="btn primary" id="swScanConfirm">添加所选</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="menuModal"><div class="modal-box wide">
+<div class="tabs menu-main-tabs">
+  <button type="button" class="tab menu-main-tab active" data-mtab="rec">推荐网页</button>
+  <button type="button" class="tab menu-main-tab" data-mtab="mine">🌐 我的网页</button>
+</div>
+<div class="menu-panel" id="menuRecCol">
+  <p class="hint kb-hint">A/D 切换页面/标签 · S 进入条目 · W 返回上级 · W/S 上下移动 · Enter 打开 · ESC / 点击空白关闭</p>
+  <select id="recCatTabs" class="cat-select"></select>
+  <div class="rec-list" id="recList"></div>
+</div>
+<div class="menu-panel hidden" id="mineWebArea">
+  <p class="hint kb-hint">A/D 切换页面/标签 · S 进入条目 · W 返回上级 · W/S 上下移动 · Enter 打开 · ESC / 点击空白关闭</p>
+  <div class="menu-bm-head"><span class="mine-tabs" id="mineWebTabs"><button type="button" class="mine-tab active" data-mtab="all">全部</button><button type="button" class="mine-tab" data-mtab="like">❤️ 喜欢</button><button type="button" class="mine-tab" data-mtab="star">⭐ 收藏</button></span></div>
+  <select id="mineCatTabs" class="cat-select"></select>
+  <div class="menu-bm-actions"><input type="text" id="mineWebSearch" class="sw-search-input" placeholder="搜索名称或网址" autocomplete="off"><button class="btn ghost tiny" id="menuBatchWeb" type="button">☑ 批量</button><button class="btn ghost tiny" id="menuAddBookmark" type="button">＋ 添加网址</button><button class="btn ghost tiny" id="menuBatchBookmark" type="button">📚 批量添加</button></div>
+  <div class="rec-list" id="mineWebList"></div>
+</div>
+<div class="modal-actions"><button class="btn ghost" data-close>关闭</button></div></div></div>
+
+<div class="modal" id="profileModal">
+  <div class="modal-box">
+    <h2>个人资料</h2>
+    <div class="avatar-row">
+      <div class="avatar big" id="profileAvatarPreview" title="点击放大预览 / 下载">👤</div>
+      <div class="avatar-btns">
+        <div class="avatar-btn-pair">
+          <button class="btn ghost" id="changeAvatarBtn">更换头像</button>
+          <button class="btn ghost dir-mini" id="avatarDirBtn" title="打开头像文件夹">📂</button>
+        </div>
+        <div class="avatar-btn-pair">
+          <button class="btn ghost" id="openAvatarHistoryBtn">历史头像</button>
+          <button class="btn ghost dir-mini" id="avatarHistoryDirBtn" title="打开历史头像文件夹">📂</button>
+        </div>
+      </div>
+    </div>
+    <p class="hint" style="margin:0 0 12px;">可从头像目录与历史头像中直接选择，历史头像会自动保留在这里。</p>
+    <label>昵称<input type="text" id="profileNick" placeholder="你的昵称"></label>
+    <label>生日<input type="date" id="profileBirthday"></label>
+    <label>年龄<input type="text" id="profileAge" disabled></label>
+    <label>签名<textarea id="profileSign" rows="3"></textarea></label>
+    <div class="modal-actions"><button class="btn ghost" data-close>取消</button><button class="btn primary" id="profileSave">保存</button></div>
+  </div>
+</div>
+
+<div class="modal" id="avatarHistoryModal">
+  <div class="modal-box wide" style="max-width:560px;">
+    <h2>历史头像</h2>
+    <ul class="hist-avatar-list" id="avatarHistoryList"></ul>
+    <div class="modal-actions"><button class="btn ghost tiny" id="avatarDupBtn">♻ 清理重复头像</button><button class="btn ghost" data-close>关闭</button></div>
+  </div>
+</div>
+
+<div class="modal" id="settingsModal">
+  <div class="modal-box wide">
+    <h2>设置</h2>
+    <div class="tabs">
+      <button class="tab active" data-tab="apps">应用排序</button>
+      <button class="tab" data-tab="wallpaper">壁纸</button>
+      <button class="tab" data-tab="api">API 密钥</button>
+      <button class="tab" data-tab="api-log">API 记录</button>
+      <button class="tab" data-tab="data">数据备份</button>
+      <button class="tab" data-tab="desktop">桌面</button>
+    </div>
+    <div class="tab-panel" id="tab-apps">
+      <div class="toolbar">
+        <button class="btn ghost tiny" id="sortByNameBtn">按名称排序</button>
+        <span class="hint" style="margin:0;">拖动列表项可以调整顺序</span>
+        <button class="btn ghost tiny" id="organizeUploadsBtn" style="margin-left:auto;">🗂 整理图片（去重 + 重命名）</button>
+      </div>
+      <ul class="sortable" id="appSortList"></ul>
+    </div>
+    
+    <div class="tab-panel hidden" id="tab-wallpaper">
+      <div class="wall-sound-row">
+        <label for="wallSoundToggle" style="margin:0;cursor:pointer;display:flex;align-items:center;gap:8px;">
+          <input type="checkbox" id="wallSoundToggle">
+          🔊 播放视频壁纸声音
+        </label>
+        <span style="font-size:12px;color:var(--text-3);margin-left:10px;">音量</span>
+        <input type="range" id="wallVolumeSlider" min="0" max="100" value="50" title="壁纸音量">
+      </div>
+      <div class="wall-sound-row">
+        <label for="animToggle" style="margin:0;cursor:pointer;display:flex;align-items:center;gap:8px;">
+          <input type="checkbox" id="animToggle">
+          ⏱ 关闭界面动画（降低卡顿）
+        </label>
+      </div>
+
+      <div class="mode-switch"><button class="mode-btn active" data-mode="single">单个</button><button class="mode-btn" data-mode="group">分组</button></div>
+      <div id="singlePanel">
+        <div class="wall-toolbar">
+          <input type="text" id="wallUrl" class="wall-url-input" placeholder="粘贴壁纸图片 / 视频直链 URL">
+          <button class="wall-btn" id="addWallUrlBtn">🔗 添加 URL</button>
+          <button class="wall-btn" id="toggleImportBtn1">📥 导入本地</button>
+          <button class="wall-btn" id="wallBatchBtn">☑ 批量</button>
+        </div>
+        <p class="hint">URL 直链大概率会失败，尽量直接用「导入本地 → 浏览本地文件夹」选择本地文件。</p>
+        <div class="import-panel hidden" id="importPanel1">
+          <div class="import-modes">
+            <button type="button" class="import-mode active" data-imode="local" data-panel="1">📁 浏览本地文件夹</button>
+            <button type="button" class="import-mode" data-imode="path" data-panel="1">🎞 提取场景壁纸</button>
+          </div>
+          <div class="import-body" data-ibody="local" data-panel="1">
+            <p class="import-tip">选择本地文件：支持 mp4 / webm 视频与 png / jpg / gif / webp 图片，可按住 Ctrl 多选。</p>
+            <div class="mpkg-drop wall-video-drop" id="wallMp4DropS1" data-default-text="🎬 拖拽 MP4 / WebM 视频到这里导入，或点击选择文件">🎬 拖拽 MP4 / WebM 视频到这里导入，或点击选择文件</div>
+            <button class="wall-btn" id="pickLocalBtn"><span class="wall-btn-label">📁 本地壁纸</span><span class="wall-dir-inner" id="pickLocalDirBtn" title="打开本地壁纸文件夹">📂</span></button>
+            <button class="wall-btn" id="pickWeBtn"><span class="wall-btn-label">🎮 WE 工坊</span><span class="wall-dir-inner" id="pickWeDirBtn" title="打开 WE 工坊文件夹">📂</span></button>
+            <input type="file" id="wallFilesMulti" multiple accept="video/mp4,video/webm,image/png,image/jpeg,image/gif,image/webp,image/bmp,.mp4,.webm,.png,.jpg,.jpeg,.gif,.webp,.bmp" hidden>
+          </div>
+          <div class="import-body hidden" data-ibody="path" data-panel="1">
+            <div class="mpkg-box">
+              <p class="import-tip">🎞 提取场景壁纸：先在 Wallpaper Engine 中右键场景壁纸 →「移动设备」→ 导出 mpkg 文件，导出时选择<b>原始宽高比</b>、<b>60 帧</b>；下载到指定位置后，把文件后缀由 <b>.mpkg</b> 改为 <b>.pkg</b>，再拖入下方虚线框（或点选择），点「🔧 解包处理」由 REPKG CLI 提取视频 / 图片入库；纯实时演算场景可打开 REPKG-GUI 手动导出。</p>
+              <div class="mpkg-drop" id="pkgDropS1"><span id="pkgDropTextS1">拖拽 .pkg 到这里，或点击选择文件</span></div>
+              <input type="file" id="pkgFileS1" accept=".pkg" hidden>
+              <button class="wall-btn" id="pkgPickBtnS1">📄 选择 pkg</button>
+              <button class="wall-btn" id="pkgBtnS1">🔧 解包处理</button>
+              <button class="wall-btn" id="openRepkgGuiBtn1">🧰 REPKG-GUI 解包工具</button>
+            </div>
+          </div>
+        </div>
+        <div class="wall-filter-tabs" data-wall-panel="single"><button type="button" class="wall-tab active" data-wtab="all">全部</button><button type="button" class="wall-tab" data-wtab="like">❤️ 喜欢</button><button type="button" class="wall-tab" data-wtab="star">⭐ 收藏</button><span class="wall-tools"><button class="wall-tool-btn" id="wallCleanBtn">🧹 清理无效</button><button class="wall-tool-btn" id="wallDupBtn">♻ 清理重复</button></span></div>
+        <div class="wall-search-row"><input type="text" id="wallSearchSingle" class="sw-search-input" placeholder="🔍 搜索壁纸名称" autocomplete="off"></div>
+        <ul class="sortable" id="wallSortList"></ul>
+      </div>
+      <div id="groupPanel" class="hidden">
+        <div class="group-chips" id="groupChips"></div>
+        <div class="toolbar"><button class="btn ghost tiny" id="addGroupBtn">+ 新建分组</button></div>
+        <div class="group-editor" id="groupEditor">
+          <label>分组名称<input type="text" id="groupNameInput"></label>
+          <label>轮播间隔（秒）<input type="number" id="groupIntervalInput" min="0" max="3600" step="5" value="30"></label>
+          <div class="toolbar" style="margin:4px 0 0;justify-content:flex-end;"><button class="btn danger tiny" id="delGroupBtn">删除当前分组</button></div>
+        </div>
+        <div class="wall-toolbar">
+          <input type="text" id="groupWallUrl" class="wall-url-input" placeholder="粘贴壁纸图片 / 视频直链 URL">
+          <button class="wall-btn" id="addGroupWallUrlBtn">🔗 添加 URL</button>
+          <button class="wall-btn" id="pickFromPoolBtn">➕ 已有壁纸</button>
+          <button class="wall-btn" id="toggleImportBtn2">📥 导入本地</button>
+        </div>
+        <p class="hint">URL 直链大概率会失败，尽量直接用「导入本地 → 浏览本地文件夹」选择本地文件。</p>
+        <div class="import-panel hidden" id="importPanel2">
+          <div class="import-modes">
+            <button type="button" class="import-mode active" data-imode="local" data-panel="2">📁 浏览本地文件夹</button>
+            <button type="button" class="import-mode" data-imode="path" data-panel="2">🎞 提取场景壁纸</button>
+          </div>
+          <div class="import-body" data-ibody="local" data-panel="2">
+            <p class="import-tip">选择本地文件：支持 mp4 / webm 视频与 png / jpg / gif / webp 图片，可按住 Ctrl 多选。</p>
+            <div class="mpkg-drop wall-video-drop" id="wallMp4DropS2" data-default-text="🎬 拖拽 MP4 / WebM 视频到这里导入，或点击选择文件">🎬 拖拽 MP4 / WebM 视频到这里导入，或点击选择文件</div>
+            <button class="wall-btn" id="pickGroupLocalBtn"><span class="wall-btn-label">📁 本地壁纸</span><span class="wall-dir-inner" id="pickGroupLocalDirBtn" title="打开本地壁纸文件夹">📂</span></button>
+            <button class="wall-btn" id="pickGroupWeBtn"><span class="wall-btn-label">🎮 WE 工坊</span><span class="wall-dir-inner" id="pickGroupWeDirBtn" title="打开 WE 工坊文件夹">📂</span></button>
+            <input type="file" id="groupWallFilesMulti" multiple accept="video/mp4,video/webm,image/png,image/jpeg,image/gif,image/webp,image/bmp,.mp4,.webm,.png,.jpg,.jpeg,.gif,.webp,.bmp" hidden>
+          </div>
+          <div class="import-body hidden" data-ibody="path" data-panel="2">
+            <div class="mpkg-box">
+              <p class="import-tip">🎞 提取场景壁纸：先在 Wallpaper Engine 中右键场景壁纸 →「移动设备」→ 导出 mpkg 文件，导出时选择<b>原始宽高比</b>、<b>60 帧</b>；下载到指定位置后，把文件后缀由 <b>.mpkg</b> 改为 <b>.pkg</b>，再拖入下方虚线框（或点选择），点「🔧 解包处理」由 REPKG CLI 提取视频 / 图片并入当前分组；纯实时演算场景可打开 REPKG-GUI 手动导出。</p>
+              <div class="mpkg-drop" id="pkgDropS2"><span id="pkgDropTextS2">拖拽 .pkg 到这里，或点击选择文件</span></div>
+              <input type="file" id="pkgFileS2" accept=".pkg" hidden>
+              <button class="wall-btn" id="pkgPickBtnS2">📄 选择 pkg</button>
+              <button class="wall-btn" id="pkgBtnS2">🔧 解包处理</button>
+              <button class="wall-btn" id="openRepkgGuiBtn2">🧰 REPKG-GUI 解包工具</button>
+            </div>
+          </div>
+        </div>
+        <div class="wall-filter-tabs" data-wall-panel="group"><button type="button" class="wall-tab active" data-wtab="all">全部</button><button type="button" class="wall-tab" data-wtab="like">❤️ 喜欢</button><button type="button" class="wall-tab" data-wtab="star">⭐ 收藏</button><span class="wall-tools"><button class="wall-tool-btn" id="groupWallDupBtn">♻ 清理重复</button></span></div>
+        <div class="wall-search-row"><input type="text" id="wallSearchGroup" class="sw-search-input" placeholder="🔍 搜索壁纸名称" autocomplete="off"></div>
+        <ul class="sortable" id="groupWallList"></ul>
+      </div>
+    </div>
+
+    <div class="tab-panel hidden" id="tab-api">
+      <label>SiliconFlow API Key<input type="text" id="apiKeyInput" placeholder="sk-..."></label>
+      <div class="toolbar"><button class="btn primary tiny" id="saveApiKeyBtn">保存密钥</button><button class="btn ghost tiny" id="clearApiKeyBtn">清除密钥</button></div>
+      <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--border);">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <input type="text" id="localIpInput" readonly style="flex:1; font-family:monospace; color:#4ade80;" value="获取中...">
+          <button class="btn ghost tiny" id="copyIpBtn">复制地址</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel hidden" id="tab-api-log">
+      <table class="api-log-table" id="apiLogTable">
+        <thead><tr><th>时间</th><th>引擎</th><th>字数</th><th>状态</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="tab-panel hidden" id="tab-data">
+      <p class="hint">备份包含：配置数据（data.json）、本地音乐库、头像 / 封面等小素材；不含体积较大的壁纸视频。导入将整包还原并覆盖对应内容，导入前会自动快照现有数据。</p>
+      <div class="toolbar">
+        <button class="btn primary tiny" id="backupExportBtn">📦 导出备份包</button>
+        <button class="btn ghost tiny" id="backupImportBtn">📥 导入备份包</button>
+        <input type="file" id="backupImportFile" accept=".zip" hidden>
+      </div>
+    </div>
+
+    <div class="tab-panel hidden" id="tab-desktop">
+      <div class="wall-sound-row">
+        <label for="autostartToggle" style="margin:0;cursor:pointer;display:flex;align-items:center;gap:8px;">
+          <input type="checkbox" id="autostartToggle">
+          🔌 开机自动启动七星启动器
+        </label>
+      </div>
+
+      <div class="toolbar" style="margin-top:14px;">
+        <span class="hint" style="margin:0;">ℹ️ 版本 <span id="appVersionLabel">--</span></span>
+        <button class="btn ghost tiny" id="updateCheckBtn" style="margin-left:8px;">检查更新</button>
+        <button class="btn ghost tiny" id="diagReportBtn">🧾 生成诊断报告</button>
+      </div>
+
+      <div class="toolbar" style="margin-top:14px;">
+        <span class="hint" style="margin:0;">🔎 失效条目体检：检查本地应用 / 软件路径是否仍存在</span>
+        <button class="btn ghost tiny" id="healthCheckBtn" style="margin-left:auto;">开始体检</button>
+      </div>
+      <ul class="sortable" id="healthList"></ul>
+
+      <div class="toolbar" style="margin-top:14px;">
+        <span class="hint" style="margin:0;">📁 常用文件夹</span>
+      </div>
+      <div class="wall-toolbar" style="gap:8px;">
+        <input type="text" id="folderNameInput" class="sw-search-input" placeholder="名称（如：下载目录）" style="flex:1;">
+        <input type="text" id="folderPathInput" class="sw-search-input" placeholder="文件夹路径" style="flex:2;">
+        <button class="wall-btn" id="folderAddBtn">＋ 添加</button>
+      </div>
+      <ul class="sortable" id="folderList"></ul>
+
+      <div class="toolbar" style="margin-top:14px;">
+        <span class="hint" style="margin:0;">🎨 启动器图标</span>
+      </div>
+      <div class="icon-switch-box">
+        <div class="icon-switch-preview" id="iconSwitchPreview"></div>
+        <div class="icon-switch-actions">
+          <button class="btn ghost tiny" id="iconUploadBtn">🖼 上传图片</button>
+          <button class="btn ghost tiny" id="iconPickBtn">📂 从库中选择</button>
+          <button class="btn ghost tiny" id="iconHistoryBtn">🕘 历史图标</button>
+          <button class="btn ghost tiny" id="iconResetBtn">↩ 恢复默认图标</button>
+          <input type="file" id="iconUploadFile" accept="image/png,image/jpeg,image/webp,image/bmp" hidden>
+          <span class="hint" style="margin-left:auto;">候选图片放入 ico/library 目录后可在弹窗中选择</span>
+        </div>
+      </div>
+
+      <div class="toolbar" style="margin-top:14px;">
+        <span class="hint" style="margin:0;">🎞 品牌动画图标</span>
+      </div>
+      <div class="icon-switch-box">
+        <div class="icon-switch-preview" id="animSwitchPreview"></div>
+        <div class="icon-switch-actions">
+          <button class="btn ghost tiny" id="animUploadBtn">🎬 上传动画</button>
+          <button class="btn ghost tiny" id="animPickBtn">📂 从库中选择</button>
+          <button class="btn ghost tiny" id="animHistoryBtn">🕘 历史动画</button>
+          <input type="file" id="animUploadFile" accept="video/mp4,video/webm,image/gif" hidden>
+          <button class="btn ghost tiny" id="animResetBtn">恢复默认线标</button>
+          <span class="hint" style="margin-left:auto;">mp4 / webm / gif，裁剪框选区域后循环播放于左上角品牌键</span>
+        </div>
+      </div>
+
+      <div class="toolbar" style="margin-top:14px;">
+        <span class="hint" style="margin:0;">⚡ 系统快捷入口</span>
+      </div>
+      <div class="sys-entry-grid" id="sysEntryGrid"></div>
+
+      <div class="toolbar" style="margin-top:14px;">
+        <span class="hint" style="margin:0;">📋 剪贴板历史</span>
+        <button class="btn ghost tiny" id="clipClearBtn" style="margin-left:auto;">清空</button>
+      </div>
+      <ul class="sortable" id="clipList" style="max-height:180px;"></ul>
+
+      <div class="toolbar" style="margin-top:14px;">
+        <span class="hint" style="margin:0;">⏰ 定时提醒</span>
+      </div>
+      <div class="wall-toolbar" style="gap:8px;">
+        <input type="text" id="remTitleInput" class="sw-search-input" placeholder="提醒内容" style="flex:2;">
+        <input type="datetime-local" id="remTimeInput" class="sw-search-input" style="flex:1;">
+        <button class="wall-btn" id="remAddBtn">＋ 添加</button>
+      </div>
+      <ul class="sortable" id="remList" style="max-height:180px;"></ul>
+    </div>
+    <div class="kb-hint hint">⌨ 键盘：W/S 上下切换 · A/D 左右选择 · Enter 确认 · 空格 壁纸静音/解禁 · Esc 关闭</div>
+    <div class="modal-actions"><button class="btn ghost" data-close>关闭</button></div>
+  </div>
+</div>
+
+<div class="modal" id="newGroupModal"><div class="modal-box"><h2>新建分组</h2><label>名称<input type="text" id="newGroupName"></label><label>间隔(秒)<input type="number" id="newGroupInterval" value="30"></label><div class="modal-actions"><button class="btn ghost" data-close>取消</button><button class="btn primary" id="newGroupConfirm">创建</button></div></div></div>
+
+<div class="modal" id="pickWallPoolModal">
+  <div class="modal-box wide" style="max-width:560px;">
+    <h2>从已有壁纸加入分组</h2>
+    <input type="text" id="pickWallPoolSearch" class="sw-search-input" placeholder="🔍 搜索壁纸名称" autocomplete="off">
+    <ul class="sortable pool-pick-list" id="pickWallPoolList"></ul>
+    <div class="modal-actions"><button class="btn ghost" data-close>取消</button><button class="btn primary" id="pickWallPoolConfirm">加入当前分组</button></div>
+  </div>
+</div>
+
+<div class="modal" id="addAppModal"><div class="modal-box"><h2>添加应用</h2><label>名称<input type="text" id="addAppName"></label><label>路径<input type="text" id="addAppPath" placeholder="exe / bat / 文件夹路径"></label><div class="cover-row"><label>封面</label><div class="cover-row-body"><label class="btn ghost file-btn">选择图片<input type="file" id="addAppCover" accept="image/*" hidden></label><span id="addAppCoverHint" class="hint">未选择封面</span></div></div><div id="appDropZone" class="ml-drop app-drop"><span>也可以把 exe / bat / cmd 文件拖到这里（将在常见目录按文件名定位）</span></div><div class="modal-actions"><button class="btn ghost" data-close>取消</button><button class="btn primary" id="addAppConfirm">添加</button></div></div></div>
+
+<div class="modal" id="hubAddModal"><div class="modal-box"><h2>添加到合集</h2><label>名称<input type="text" id="hubAddName" placeholder="留空则按文件名自动命名"></label><label>类型
+  <select id="hubAddType">
+    <option value="exe">程序（exe / bat / cmd / lnk）</option>
+    <option value="folder">文件夹</option>
+    <option value="url">网址</option>
+  </select>
+</label><label>路径 / 网址<input type="text" id="hubAddPath" placeholder="拖入程序文件，或粘贴路径 / 网址"></label><label>归属合集
+  <select id="hubAddHub">
+    <option value="">（不归属合集）</option>
+    <option value="ai-workflow">🤖 AI工作台</option>
+    <option value="pet">🐾 桌宠合集</option>
+    <option value="notes">📝 便利贴合集</option>
+  </select>
+</label><div class="cover-row"><label>封面</label><div class="cover-row-body"><label class="btn ghost file-btn">选择图片<input type="file" id="hubAddCover" accept="image/*" hidden></label><button type="button" class="btn ghost" id="hubAddAutoIcon" title="按启动文件自动抽取图标">🎨 自动图标</button><span id="hubAddCoverHint" class="hint">未选择封面</span></div></div><div id="hubAddDrop" class="ml-drop app-drop"><span>把 exe / bat / cmd / lnk 文件拖到这里（在常见目录按文件名定位）</span></div><div class="modal-actions"><button class="btn ghost" data-close>取消</button><button class="btn primary" id="hubAddConfirm">添加</button></div></div></div>
+
+<div class="modal" id="officeModal"><div class="modal-box wide" style="max-width:720px;">
+  <div class="office-head"><h2>💼 办公区</h2><button type="button" class="hub-pop-close" data-close title="关闭">✕</button></div>
+  <div class="office-body">
+    <div class="office-search-row">
+      <input type="text" id="officeSearch" placeholder="搜索文档 / 办公软件…" autocomplete="off">
+      <button type="button" class="btn ghost tiny" id="officeCleanBtn" title="移除本地路径已找不到的文档与办公软件">🧹 清理无效</button>
+    </div>
+    <section class="office-section">
+      <div class="office-sec-head">
+        <span class="office-sec-title">📄 文档</span>
+        <span class="office-sec-actions">
+          <button type="button" class="btn ghost tiny" id="officeDocScan">🔍 扫描</button>
+          <button type="button" class="btn ghost tiny" id="officeDocDeepScan" title="深扫整合包根与各盘浅层，可能涌入大量文件">⚡ 深度扫描</button>
+          <button type="button" class="btn ghost tiny" id="officeDocDirBtn">📂 选目录</button>
+          <button type="button" class="btn ghost tiny" id="officeDocAdd">＋ 添加</button>
+        </span>
+      </div>
+      <div class="office-doc-inline hidden" id="officeDocInline">
+        <input type="text" id="officeDocPath" placeholder="粘贴文档路径，回车确认">
+        <button type="button" class="btn primary tiny" id="officeDocPathOk">添加</button>
+      </div>
+      <div class="office-doc-inline hidden" id="officeDocDirInline">
+        <div class="sw-dir-row">
+          <input type="text" id="officeDocDir" placeholder="粘贴文件夹路径，或浏览选择后扫描" autocomplete="off">
+          <button type="button" class="btn ghost tiny" id="officeDocBrowse">📂 浏览</button>
+        </div>
+        <div id="officeDocPick" class="sw-scan-pick"></div>
+      </div>
+      <div class="office-grid" id="officeDocList"></div>
+    </section>
+    <section class="office-section">
+      <div class="office-sec-head">
+        <span class="office-sec-title">🧩 办公软件</span>
+        <span class="office-sec-actions">
+          <button type="button" class="btn ghost tiny" id="officeAppScan">🔍 归集软件</button>
+          <button type="button" class="btn ghost tiny" id="officeAppAdd">＋ 添加</button>
+        </span>
+      </div>
+      <div class="office-doc-inline hidden" id="officeAppInline">
+        <input type="text" id="officeAppPath" placeholder="粘贴办公软件路径（exe / bat / cmd），回车确认">
+        <button type="button" class="btn primary tiny" id="officeAppPathOk">添加</button>
+      </div>
+      <div class="office-grid apps" id="officeAppList"></div>
+    </section>
+    <section class="office-section">
+      <div class="office-sec-head">
+        <span class="office-sec-title">🛡️ VPN</span>
+        <span class="office-sec-actions">
+          <button type="button" class="btn ghost tiny" id="vpnAdd">＋ 添加</button>
+        </span>
+      </div>
+      <div class="office-doc-inline hidden" id="vpnInline">
+        <input type="text" id="vpnPath" placeholder="粘贴 VPN 客户端路径（exe / bat / cmd），回车确认">
+        <button type="button" class="btn primary tiny" id="vpnPathOk">添加</button>
+      </div>
+      <div class="office-grid apps" id="officeVpnList"></div>
+    </section>
+    <section class="office-section">
+      <div class="office-sec-head">
+        <span class="office-sec-title">☁️ 网盘</span>
+        <span class="office-sec-actions">
+          <button type="button" class="btn ghost tiny" id="netdiskScan">🔍 归集</button>
+          <button type="button" class="btn ghost tiny" id="netdiskAdd">＋ 添加</button>
+        </span>
+      </div>
+      <div class="office-doc-inline hidden" id="netdiskInline">
+        <input type="text" id="netdiskPath" placeholder="粘贴网盘客户端路径（exe / bat / cmd），回车确认">
+        <button type="button" class="btn primary tiny" id="netdiskPathOk">添加</button>
+      </div>
+      <div class="office-grid apps" id="officeNetdiskList"></div>
+    </section>
+    <section class="office-section">
+      <div class="office-sec-head">
+        <span class="office-sec-title">🖼 截图管理区</span>
+        <button type="button" class="office-shot-entry" id="officeShotEntry" title="粘贴或选择截图（☞）">☞</button>
+      </div>
+      <div class="office-grid shots" id="officeShotList"></div>
+      <input type="file" id="officeShotFile" accept="image/*" hidden>
+    </section>
+  </div>
+</div></div>
+
+<div class="modal" id="musicLibModal">
+  <div class="modal-box wide" style="max-width:680px;">
+    <h2>音乐库</h2>
+
+    <div class="ml-now">
+      <button id="mlPrevBtn" title="上一首">⏮</button>
+      <button id="mlPlayBtn">▶</button>
+      <button id="mlNextBtn" title="下一首">⏭</button>
+      <div class="ml-now-meta">
+        <div class="ml-now-title" id="mlNowTitle">未加载音乐</div>
+        <input type="range" id="mlProgress" class="music-progress" min="0" max="100" value="0">
+      </div>
+      <span id="mlMusicTime" class="ml-time">00:00</span>
+    </div>
+
+    <div class="ml-volume-row">
+      <span class="ml-row-label">音量</span>
+      <input type="range" id="mlVolume" class="music-progress" min="0" max="100" value="50" title="全局音量">
+      <span class="ml-volume-num" id="mlVolumeNum">50%</span>
+    </div>
+
+    <div class="ml-mode-row">
+      <span class="ml-row-label">范围</span>
+      <div class="mode-switch" id="mlScopeSwitch">
+        <button class="mode-btn active" data-scope="all">全部</button>
+        <button class="mode-btn" data-scope="group">分组</button>
+      </div>
+      <span class="ml-row-label">方式</span>
+      <div class="mode-switch" id="mlPlaySwitch">
+        <button class="mode-btn active" data-play="loop">循环</button>
+        <button class="mode-btn" data-play="carousel">轮播</button>
+      </div>
+    </div>
+
+    <div id="mlGroupPanel" class="hidden">
+      <div class="group-chips" id="mlGroupChips"></div>
+      <div class="group-editor" id="mlGroupEditor">
+        <label>分组名称<input type="text" id="mlGroupName"></label>
+        <label>轮播间隔（秒）<input type="number" id="mlGroupInterval" min="0" max="3600" step="5" value="30"></label>
+        <div class="toolbar" style="margin:4px 0 0;justify-content:flex-end;">
+          <button class="btn ghost tiny" id="mlAddGroupBtn">+ 新建分组</button>
+          <button class="btn danger tiny" id="mlDelGroupBtn">删除当前分组</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="wall-filter-tabs" id="mlFilterTabs">
+      <button type="button" class="wall-tab active" data-mtab="all">全部</button>
+      <button type="button" class="wall-tab" data-mtab="like">❤️ 喜爱</button>
+      <button type="button" class="wall-tab" data-mtab="star">⭐ 收藏</button>
+    </div>
+
+    <div class="ml-drop" id="mlDropZone">
+      <span>拖拽 MP3 / FLAC / WAV / M4A / OGG 到这里添加到音乐库</span>
+    </div>
+    <div class="toolbar ml-toolbar">
+      <label class="btn tiny ghost file-btn">选择音乐<input type="file" id="mlPickFile" accept="audio/*" multiple hidden></label>
+      <button class="btn tiny ghost" id="mlUrlBtn">网络添加</button>
+      <button class="btn tiny ghost" id="mlFolderBtn">📂 音乐目录</button>
+      <span class="hint" style="margin-left:auto;">拖拽调整播放顺序</span>
+    </div>
+    <ul class="sortable ml-list" id="mlList"></ul>
+    <div class="modal-actions"><button class="btn ghost" data-close>关闭</button></div>
+  </div>
+</div>
+
+<div class="modal" id="appDetailModal">
+  <div class="modal-box wide">
+    <div class="detail">
+      <div class="detail-cover" id="detailCover"></div>
+      <div class="detail-body">
+        <div class="detail-header"><h2 id="detailName"></h2><button type="button" class="sc-dir-icon" id="detailFolderBtn" title="打开所在文件夹">📖</button><button type="button" class="sc-dir-icon" id="detailResolveBtn" title="自动寻路" style="display:none;">🔎</button><button class="btn ghost tiny" id="detailRenameBtn">✏️ 修改名称</button></div>
+        <div class="detail-path" id="detailPath"></div>
+        
+        <div class="detail-category-row">
+          <span>分类</span>
+          <select id="detailCategory">
+            <option value="">自动判断</option>
+            <option value="game">🎮 游戏</option>
+            <option value="media">🎬 影音</option>
+            <option value="ai">🤖 AI</option>
+            <option value="work">💼 工作</option>
+            <option value="social">💬 社交</option>
+            <option value="other">📦 其他</option>
+          </select>
+          <button class="btn ghost tiny" id="detailCategorySave">保存分类</button>
+        </div>
+
+        <p class="detail-status" id="detailStatus"></p>
+        <div id="detailResolveBox" style="margin-top:8px;"></div>
+        <p class="detail-tip" id="detailLaunchTip">点击「进入游戏」后，程序/游戏自身加载需要一段时间，请耐心等待；若长时间无反应，可在任务栏或 Alt+Tab 中查看。</p>
+
+        <div class="detail-actions">
+          <button class="btn primary" id="detailLaunchBtn">▶ 进入游戏</button>
+          <button class="btn ghost" id="historyCoverBtn">🖼 历史封面</button>
+          <button class="btn ghost" id="pickCoverFromUploads">📂 从文件夹选择</button>
+          <button class="btn danger" id="detailDeleteBtn">删除应用</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="renameModal"><div class="modal-box"><h2>修改名称</h2><label>新的名称<input type="text" id="renameInput"></label><p class="hint" style="margin:-4px 0 12px;">仅修改名称前缀，文件后缀（如 .png / .mp4）保持不变。</p><div class="modal-actions"><button class="btn ghost" data-close>取消</button><button class="btn primary" id="renameConfirmBtn">确认</button></div></div></div>
+
+<div class="modal" id="nameAskModal"><div class="modal-box"><h2 id="nameAskTitle">文件命名</h2><p class="hint" id="nameAskHint" style="margin:-6px 0 12px;"></p><label>文件名（不用写扩展名）<input type="text" id="nameAskInput" placeholder="留空则使用自动名称"></label><div class="modal-actions"><button class="btn ghost" data-close id="nameAskCancel">取消</button><button class="btn ghost" id="nameAskAuto">自动命名</button><button class="btn primary" id="nameAskOk">使用此名字</button></div></div></div>
+
+<div class="modal fs-modal" id="fsModal">
+  <div class="modal-box wide">
+    <div class="fs-head">
+      <h2 class="fs-title" id="fsTitle">选择本地文件</h2>
+      <button class="btn ghost tiny" id="fsUpBtn">⬆ 上一级</button>
+      <input type="text" id="fsPathInput" class="wall-url-input fs-path" placeholder="目录路径">
+      <button class="btn ghost tiny" id="fsGoBtn">前往</button>
+      <input type="text" id="fsFilterInput" class="fs-filter" placeholder="筛选文件名">
+    </div>
+    <div class="fs-body">
+      <div class="fs-side">
+        <div class="fs-side-title">常用目录</div>
+        <ul class="fs-side-list" id="fsQuickList"></ul>
+        <div class="fs-side-title">磁盘</div>
+        <ul class="fs-side-list" id="fsDriveList"></ul>
+      </div>
+      <div class="fs-main">
+        <div class="fs-dirs" id="fsDirList"></div>
+        <div class="fs-files" id="fsFileList"></div>
+      </div>
+    </div>
+    <div class="fs-foot">
+      <span class="hint fs-info" id="fsInfo"></span>
+      <button class="btn ghost" id="fsDedupBtn" style="display:none;">🧹 清除重复</button>
+      <button class="btn ghost" id="fsOpenDirBtn" style="display:none;">📂 打开目录</button>
+      <button class="btn ghost" id="fsDirImportBtn">导入整个文件夹</button>
+      <button class="btn primary" id="fsImportBtn">导入所选</button>
+      <button class="btn ghost" data-close>取消</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal img-preview-modal" id="imgPreviewModal">
+  <div class="img-preview-box">
+    <img id="imgPreviewImg" alt="预览">
+    <div class="img-preview-bar">
+      <span class="img-preview-name" id="imgPreviewName">图片预览</span>
+      <button class="btn primary" id="imgPreviewDownload">⬇ 下载</button>
+      <button class="btn ghost" data-close>关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="dedupModal">
+  <div class="modal-box wide">
+    <h2>整理图片 · 重复清理</h2>
+    <p class="hint" id="dedupSummary">正在扫描上传目录…</p>
+    <div class="dedup-list" id="dedupList"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" data-close>关闭</button>
+      <button class="btn ghost" id="dedupRescan">重新扫描</button>
+      <button class="btn primary" id="dedupRun">清理重复</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="notesModal">
+  <div class="modal-box notes-box">
+    <div class="notes-layout">
+      <aside class="notes-sidebar">
+        <div class="notes-side-head">
+          <div class="notes-side-title">📝 备忘录</div>
+          <div class="notes-side-actions">
+            <button class="btn tiny ghost" id="notesBatchBtn">☑ 批量</button>
+            <button class="btn tiny ghost" id="notesCleanBtn">🧹 清理</button>
+            <button class="btn tiny ghost" id="notesNewBtn">＋ 新建</button>
+          </div>
+        </div>
+        <div style="padding: 8px 12px; border-bottom: 1px solid var(--border);">
+          <input type="text" id="noteSearchInput" placeholder="搜索笔记..." style="width:100%; padding:8px 12px; border-radius:var(--r-sm); background:var(--surface-1); border:1px solid var(--border); color:var(--text-1); outline:none; font-size:13px;">
+        </div>
+        <ul class="notes-list" id="notesList"></ul>
+      </aside>
+      <section class="notes-main">
+        <div class="notes-toolbar" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+          <input type="text" id="noteName" class="note-name-input" placeholder="未命名笔记" style="margin:0;width:100%;height:36px;border-radius:var(--r-sm);background:var(--surface-1);border:1px solid var(--border);color:var(--text-1);padding:0 10px;outline:none;font-size:14px;box-sizing:border-box;">
+          <select id="targetLang" class="btn tiny ghost" style="width:100%;height:36px;text-align:left;padding:0 10px;background:var(--surface-1);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text-1);font-size:14px;box-sizing:border-box;appearance:none;-webkit-appearance:none;">
+            <option value="auto">自动</option>
+            <option value="zh-CN">中文</option>
+            <option value="en">英文</option>
+            <option value="ja">日文</option>
+            <option value="ko">韩文</option>
+          </select>
+          
+          <button class="btn tiny ghost" id="translateBtn" style="margin:0;height:36px;width:100%;font-size:14px;">逐行翻译</button>
+          <button class="btn tiny primary" id="saveBtn" style="margin:0;height:36px;width:100%;font-size:14px;">保存</button>
+          
+          <button class="btn tiny ghost" id="radixBtn" style="margin:0;height:36px;width:100%;font-size:14px;">进制转化</button>
+          <button class="btn tiny ghost" id="suspendBtn" title="收起并暂存草稿" style="margin:0;height:36px;width:100%;font-size:14px;">挂起</button>
+          <button class="btn tiny ghost" id="undoBtn" title="撤销（Ctrl+Z）" style="margin:0;height:36px;width:100%;font-size:14px;">↩ 撤销</button>
+          <button class="btn tiny ghost" id="supBtn" title="选中文字后转为上标" style="margin:0;height:36px;width:100%;font-size:14px;">x² 上标</button>
+          <button class="btn tiny ghost" id="subBtn" title="选中文字后转为下标" style="margin:0;height:36px;width:100%;font-size:14px;">x₁ 下标</button>
+          <button class="btn tiny ghost" id="fracBtn" title="插入分数 \\frac{分子}{分母}" style="margin:0;height:36px;width:100%;font-size:14px;">分数 ᵃ⁄ᵇ</button>
+          <button class="btn tiny ghost" id="sqrtBtn" title="插入根号 \\sqrt{…}" style="margin:0;height:36px;width:100%;font-size:14px;">根号 √</button>
+          <button class="btn tiny ghost" id="limitBtn" title="代入求值上下限 |_0^1" style="margin:0;height:36px;width:100%;font-size:14px;">代入 |₀¹</button>
+          <button class="btn tiny ghost" id="intBtn" title="定积分上下限 ∫_0^1" style="margin:0;height:36px;width:100%;font-size:14px;">积分 ∫₀¹</button>
+          <button class="btn tiny ghost" id="beautifyBtn" title="清洗 AI 文案特殊符号并规整空格、间距、列表与空行" style="margin:0;height:36px;width:100%;font-size:14px;">✨ 美化排版</button>
+          <button class="btn tiny ghost" data-close style="margin:0;height:36px;width:100%;font-size:14px;">关闭</button>
+        </div>
+
+        <div id="noteContent" class="note-content" contenteditable="true" style="outline:none;overflow-y:auto;flex:1;padding:12px;background:var(--surface-1);border-radius:var(--r-sm);border:1px solid var(--border);min-height:200px;font-size:14px;line-height:1.6;"></div>
+        
+        <div class="translate-result" id="translateResult" style="display:none;">
+          <div class="tr-head">
+            <span id="trTitle">逐行翻译</span><span class="tr-progress" id="trProgress"></span><button class="btn tiny ghost" id="trClose">收起</button>
+          </div>
+          <div class="tr-body" id="trBody"></div>
+
+          <div class="tr-actions">
+            <button class="btn tiny ghost" id="trReplacePure">替换为纯译文</button>
+            <button class="btn tiny ghost" id="trReplace">替换为双语对照</button>
+            <button class="btn tiny ghost" id="trAppend">追加到末尾</button>
+          </div>
+        </div>
+        <div class="note-status" id="noteStatus">就绪</div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="anchorModal">
+  <div class="modal-box" style="max-width:560px;">
+    <h2>🖊 批注</h2>
+    <div class="anchor-mark-tools" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+      <span style="font-size:12px;color:var(--text-3);">重点标注：</span>
+      <button type="button" class="btn tiny ghost" data-amark="yellow" style="background:rgba(253,224,71,.2);border-color:rgba(253,224,71,.5);color:#fde047;">黄框</button>
+      <button type="button" class="btn tiny ghost" data-amark="red" style="color:#f87171;border-color:rgba(248,113,113,.3);">红字</button>
+      <button type="button" class="btn tiny ghost" data-amark="blue" style="color:var(--accent-soft);border-color:rgba(59,130,246,.3);">蓝字</button>
+      <button type="button" class="btn tiny ghost" data-amark="clear">清除格式</button>
+      <span style="color:var(--text-3); margin:0 2px;">|</span>
+      <button type="button" class="btn tiny ghost" id="anchorSymBtn">Ω ƒ 符号公式</button>
+    </div>
+    <div id="anchorContent" class="note-content" contenteditable="true" style="outline:none;overflow-y:auto;min-height:160px;padding:12px;background:var(--surface-1);border-radius:var(--r-sm);border:1px solid var(--border);font-size:14px;line-height:1.6;"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="anchorSuspendBtn">挂起</button>
+      <button class="btn ghost" id="anchorCloseBtn">关闭</button>
+      <button class="btn primary" id="anchorSaveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="radixModal">  <div class="modal-box">
+    <h2>进制转化</h2>
+    <label>数值<input type="text" id="radixValue"></label>
+    <label>源进制<select id="radixBase"><option value="2">2</option><option value="8">8</option><option value="10" selected>10</option><option value="16">16</option></select></label>
+    <div class="hint" id="radixHint"></div>
+    <div class="radix-results" id="radixResults"></div>
+    <div class="modal-actions"><button class="btn ghost" data-close>关闭</button><button class="btn primary" id="radixConvertBtn">转化</button></div>
+  </div>
+</div>
+
+<div class="modal" id="messageModal"><div class="modal-box"><h2 id="msgTitle"></h2><p id="msgBody"></p><div class="modal-actions" id="msgActions"></div></div></div>
+
+<div class="modal" id="shortcutsModal">
+  <div class="modal-box" style="max-width:520px;">
+    <h2>快捷键</h2>
+    <div class="sc-group sun-shell-only">
+      <div class="sc-group-title">全局导航（壳未聚焦也生效，不抢前台）</div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd></span><span class="sc-desc">左移一张卡片</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></span><span class="sc-desc">右移一张卡片</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd></span><span class="sc-desc">上移 / 返回上级</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></span><span class="sc-desc">下移 / 进入下级</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd></span><span class="sc-desc">打开 / 确认选中项</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd></span><span class="sc-desc">显示 / 隐藏七星壳</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd></span><span class="sc-desc">隐藏 / 恢复全部图标</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd></span><span class="sc-desc">退出选中模式（取消卡片抬层高亮）</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd></span><span class="sc-desc">返回主界面（关闭浮层并取消选中抬升）</span></div>
+    </div>
+    <div class="sc-group">
+      <div class="sc-group-title">面板内本地键盘（壳已聚焦时）</div>
+      <div class="sc-row"><span class="sc-keys"><kbd>A</kbd> / <kbd>D</kbd></span><span class="sc-desc">左右切换卡片</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>W</kbd> / <kbd>S</kbd></span><span class="sc-desc">上下移动 / 切换分类</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Enter</kbd></span><span class="sc-desc">打开选中应用</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Esc</kbd></span><span class="sc-desc">关闭面板 / 挂起网页 / 保存备忘录</span></div>
+    </div>
+    <div class="modal-actions"><button class="btn ghost" data-close>关闭</button></div>
+  </div>
+</div>
+
+<div id="mathSymPanel" class="math-sym-panel" style="display:none;">
+  <div class="math-sym-head" id="mathSymHead">插入数学符号（点击即写入光标处）</div>
+  <div class="math-sym-body" id="mathSymBody"></div>
+</div>
+
+<div id="mathEditPop" class="math-edit-pop" style="display:none;">
+  <div class="math-edit-title">编辑公式（LaTeX，点模板插入嵌套）</div>
+  <div class="math-edit-modes">
+    <button type="button" class="math-mode-btn" data-mode="inline">行内 x²</button>
+    <button type="button" class="math-mode-btn" data-mode="block">块级 左对齐</button>
+  </div>
+  <div class="math-edit-tpl" id="mathEditTpl"></div>
+  <div class="math-code-wrap">
+    <pre id="mathEditHighlight" class="math-code-highlight" aria-hidden="true"></pre>
+    <textarea id="mathEditInput" class="math-edit-input" rows="3" spellcheck="false" autocomplete="off"></textarea>
+  </div>
+  <div id="mathEditErr" class="math-edit-err" style="display:none;"></div>
+  <div id="mathEditPreview" class="math-edit-preview"></div>
+  <div id="mathEditSelPreview" class="math-edit-sel" style="display:none;"></div>
+  <div class="math-edit-actions">
+    <button type="button" class="btn tiny ghost" id="mathEditUndoBtn" title="撤销上一步">↩ 撤销</button>
+    <button type="button" class="btn tiny ghost" id="mathEditRedoBtn" title="重做">↪ 重做</button>
+    <span style="flex:1"></span>
+    <button type="button" class="btn tiny primary" id="mathEditSaveBtn">✓ 保存</button>
+    <button type="button" class="btn tiny ghost" id="mathEditCancelBtn">✕ 取消</button>
+  </div>
+  <div class="math-edit-hint">Enter 换行 · Ctrl+Enter 保存 · Esc 取消 · 留空删除公式</div>
+</div>
+
+<div id="ctxMenu" class="ctx-menu" style="display:none;">
+  <button type="button" class="ctx-item" id="ctxOpenMath">ƒ 打开 LaTeX 公式</button>
+  <button type="button" class="ctx-item" id="ctxInsertMath">Ω 插入公式 / 符号</button>
+</div>
+
+<div id="cardCtxMenu" class="ctx-menu" style="display:none;"></div>
+
+<button id="trSelBtn" class="tr-sel-btn" style="display:none;" title="翻译选中文字">译</button>
+<div id="trSelPop" class="tr-sel-pop" style="display:none;">
+  <div class="tr-sel-title">译文</div>
+  <div class="tr-sel-text" id="trSelText"></div>
+  <div class="tr-sel-src" id="trSelSrc"></div>
+  <button type="button" class="btn tiny ghost" id="trSelInsertBtn" style="margin-top:8px;width:100%;">↓ 插入到下一行</button>
+</div>
+
+<div class="modal" id="batchBookmarkModal">
+  <div class="modal-box wide" style="max-width:560px;">
+    <h2>批量添加收藏</h2>
+    <p class="hint">每行一条；可只填网址，或用「名称 | 网址」填写名称。重复网址会自动跳过。</p>
+    <textarea id="batchBookmarkInput" rows="9" style="width:100%;resize:vertical;background:var(--surface-1);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text-1);padding:10px;font-size:13px;line-height:1.6;" placeholder="https://www.bilibili.com/&#10;我的网易云 | https://music.163.com/"></textarea>
+    <div class="modal-actions"><button class="btn ghost" data-close>取消</button><button class="btn primary" id="batchBookmarkConfirm">批量添加</button></div>
+  </div>
+</div>
+
+<div class="modal" id="addBookmarkModal">
+  <div class="modal-box" style="max-width:520px;">
+    <h2>添加网址</h2>
+    <label>网址<input type="text" id="addBmUrl" placeholder="https://example.com 或直接输入域名" autocomplete="off"></label>
+    <label>名称（留空自动识别网页标题）<input type="text" id="addBmName" placeholder="可留空" autocomplete="off"></label>
+    <label>分类<select id="addBmCat"></select></label>
+    <div class="modal-actions"><button class="btn ghost" data-close>取消</button><button class="btn primary" id="addBmConfirm">添加</button></div>
+  </div>
+</div>
+
+<div class="modal" id="cropModal">
+  <div class="modal-box wide" style="max-width:600px;">
+    <h2>裁剪图片</h2>
+    <div style="max-height:400px;background:#000;display:flex;justify-content:center;align-items:center;overflow:hidden;margin-bottom:15px;"><img id="cropImage" src="" alt="等待加载"></div>
+    <div class="modal-actions"><button class="btn ghost" id="cropCancelBtn">取消</button><button class="btn primary" id="cropConfirmBtn">确认裁剪并上传</button></div>
+  </div>
+</div>
+
+<div class="modal" id="iconCropModal">
+  <div class="modal-box wide" style="max-width:600px;">
+    <h2>裁剪图标（正方形）</h2>
+    <div style="max-height:400px;background:#000;display:flex;justify-content:center;align-items:center;overflow:hidden;margin-bottom:15px;"><img id="iconCropImage" src="" alt="等待加载"></div>
+    <div class="modal-actions"><button class="btn ghost" id="iconCropCancelBtn">取消</button><button class="btn primary" id="iconCropConfirmBtn">确认并应用图标</button></div>
+  </div>
+</div>
+
+<div class="modal" id="animCropModal">
+  <div class="modal-box wide" style="max-width:600px;">
+    <h2>裁剪品牌动画（正方形）</h2>
+    <div class="anim-crop-stage" id="animCropStage"><img id="animCropImage" src="" alt="等待加载"></div>
+    <div class="anim-crop-preview" id="animCropPreview"></div>
+    <div class="modal-actions"><button class="btn ghost" id="animCropCancelBtn">取消</button><button class="btn primary" id="animCropConfirmBtn">确认并应用</button></div>
+  </div>
+</div>
+
+<div class="modal" id="filePickerModal">
+  <div class="modal-box wide">
+    <h2>从已上传文件选择</h2>
+    <p class="hint" id="filePickerHint"></p>
+    <ul class="sortable" id="filePickerList"></ul>
+    <div class="modal-actions"><button class="btn ghost" data-close>取消</button></div>
+  </div>
+</div>
+
+<div id="goldLayer" class="gold-layer" aria-hidden="true">
+  <svg viewBox="0 0 1600 900" preserveAspectRatio="none">
+    <defs>
+      <radialGradient id="starGlow">
+        <stop offset="0%" stop-color="rgba(255,248,222,.95)"/>
+        <stop offset="40%" stop-color="rgba(255,216,130,.45)"/>
+        <stop offset="100%" stop-color="rgba(255,210,120,0)"/>
+      </radialGradient>
+      <linearGradient id="goldFacet" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="rgba(255,250,238,.26)"/>
+        <stop offset="55%" stop-color="rgba(238,206,140,.18)"/>
+        <stop offset="100%" stop-color="rgba(196,148,66,.12)"/>
+      </linearGradient>
+      <linearGradient id="goldFacetSide" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="rgba(226,188,120,.16)"/>
+        <stop offset="100%" stop-color="rgba(176,124,58,.09)"/>
+      </linearGradient>
+    </defs>
+    <!-- 极淡金色薄膜 -->
+    <rect class="coat" x="0" y="0" width="1600" height="900" fill="rgba(212,165,74,.07)"/>
+    <!-- 四角金色切面脉络：由 JS 生成 -->
+    <g id="shardGroup"></g>
+    <!-- 北斗星辰：由 JS 随机生成 -->
+    <g id="starGroup"></g>
+  </svg>
+</div>
+<div id="sunMenu" class="sun-menu" role="menu">
+  <div class="sun-menu-title">七星</div>
+  <label class="sun-menu-row">释放时间（秒）<input type="number" id="sunDelay" min="0" step="1" value="3"></label>
+  <div class="sun-menu-row sun-menu-label">结束方式</div>
+  <label class="sun-menu-radio"><input type="radio" name="sunEnd" value="once-fade"> 单次后消失</label>
+  <label class="sun-menu-radio"><input type="radio" name="sunEnd" value="loop"> 结束后继续循环</label>
+  <label class="sun-menu-radio"><input type="radio" name="sunEnd" value="hold"> 一直保持</label>
+  <button class="btn primary sun-toggle" id="sunToggle" type="button">开启</button>
+  <div class="sun-menu-status" id="sunStatus">未开启</div>
+  <div class="sun-menu-btns">
+    <button class="sun-menu-btn" id="hideIconsToggle" type="button">隐藏图标</button>
+  </div>
+  <div class="sun-menu-row sun-menu-label">背景模式</div>
+  <div class="bg-mode-group">
+    <button class="sun-menu-btn bg-mode-btn" id="modeIndependent" type="button">独立模式</button>
+    <button class="sun-menu-btn bg-mode-btn" id="modeBlend" type="button">融合模式</button>
+    <button class="sun-menu-btn bg-mode-btn" id="modeTransparent" type="button">透视桌面</button>
+  </div>
+  <button class="btn ghost sun-shell-only" id="shellHideBtn" type="button" style="display:none;">隐藏到桌面（Ctrl+Alt+S）</button>
+</div>
+
+<script src="/static/app.js?v=20261203b187"></script>
+</body>
+</html>
