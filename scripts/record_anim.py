@@ -17,7 +17,7 @@
   python scripts/record_anim.py --name 鸣潮绯雪 --input D:/tmp/raw.mkv
 
   # 指定素材目录 / ffmpeg
-  python scripts/record_anim.py --name 鸣潮绯雪 --anim-dir "E:/七星启动器/static/ico/anim" --ffmpeg "C:/Users/lenovo/AppData/Local/JianyingPro/Apps/9.3.0.13547/ffmpeg.exe"
+  python scripts/record_anim.py --name 鸣潮绯雪 --anim-dir "E:/七星启动器/static/ico/anim" --ffmpeg "%LOCALAPPDATA%/JianyingPro/Apps/<版本号>/ffmpeg.exe"
 """
 import argparse
 import os
