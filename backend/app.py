@@ -80,7 +80,7 @@ def _pick_server_port(preferred):
     return preferred
 
 # 本地版本号（语义版本 major.minor.patch）；更新清单地址可经环境变量覆盖，留空则不做远端检查
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 UPDATE_MANIFEST_URL = os.environ.get('SEVEN_STARS_UPDATE_URL', '').strip()
 
 DATA_DIR = os.path.join(BASE_DIR, 'data')
