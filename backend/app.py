@@ -109,30 +109,86 @@ COVER_APPS_DIR = os.path.join(COVER_DIR, 'apps')
 AUDIO_DIR = os.path.join(UPLOAD_DIR, 'audio')
 SHOT_DIR = os.path.join(UPLOAD_DIR, 'screenshots')
 MUSIC_DIR = os.path.join(BASE_DIR, 'static', 'music')
-# 可替换启动器图标目录：放入 icon.png / icon.svg / icon.jpg 覆盖顶栏品牌标记；icon.ico（或由 png/jpg 转出）同时作为桌面快捷方式图标
+# 可替换启动器图标目录：icon.png / icon.ico 为当前生效产物，固定留在 ico 根目录；
+# 类型文件夹 icon/ 内 files 放候选图片、history 放选用过的历史副本。
 ICON_DIR = os.path.join(BASE_DIR, 'static', 'ico')
+ICON_TYPE_DIR = os.path.join(ICON_DIR, 'icon')
 # 图标候选库目录：用户放入 png/jpg/webp/bmp 图片，后端扫描列出供挑选裁剪
-ICON_LIBRARY_DIR = os.path.join(ICON_DIR, 'library')
-# 品牌动画图标目录：存储 mp4/webm/gif 动画素材，cover 子目录存截取的封面帧
-ANIM_ICON_DIR = os.path.join(ICON_DIR, 'anim')
-ANIM_COVER_DIR = os.path.join(ANIM_ICON_DIR, 'cover')
+ICON_LIBRARY_DIR = os.path.join(ICON_TYPE_DIR, 'files')
+# 品牌动画类型文件夹：files 存当前正片 mp4/webm/gif，cover 存截取的封面帧
+ANIM_DIR = os.path.join(ICON_DIR, 'anim')
+ANIM_ICON_DIR = os.path.join(ANIM_DIR, 'files')
+ANIM_COVER_DIR = os.path.join(ANIM_DIR, 'cover')
 # 图标 / 动画历史留痕目录：选用过的素材复制一份留档，候选库原文件保留不动
-ICO_HISTORY_DIR = os.path.join(ICON_DIR, 'history')
-ANIM_HISTORY_DIR = os.path.join(ANIM_ICON_DIR, 'history')
-# 历史库内部细分：anim 存历史正片副本，cover 存历史封面副本，与当前库结构一一对应
-ANIM_HISTORY_VIDEO_DIR = os.path.join(ANIM_HISTORY_DIR, 'anim')
+ICO_HISTORY_DIR = os.path.join(ICON_TYPE_DIR, 'history')
+ANIM_HISTORY_DIR = os.path.join(ANIM_DIR, 'history')
+# 历史库内部细分：files 存历史正片副本，cover 存历史封面副本，与当前库结构一一对应
+ANIM_HISTORY_VIDEO_DIR = os.path.join(ANIM_HISTORY_DIR, 'files')
 ANIM_HISTORY_COVER_DIR = os.path.join(ANIM_HISTORY_DIR, 'cover')
+# 散落的 .bak 旧备份归档目录
+ICON_BACKUP_DIR = os.path.join(ICON_DIR, 'backup')
 ANIM_EXT = {'mp4', 'webm', 'gif'}
 os.makedirs(MUSIC_DIR, exist_ok=True)
 os.makedirs(ICON_DIR, exist_ok=True)
+os.makedirs(ICON_TYPE_DIR, exist_ok=True)
 os.makedirs(ICON_LIBRARY_DIR, exist_ok=True)
+os.makedirs(ICO_HISTORY_DIR, exist_ok=True)
+os.makedirs(ANIM_DIR, exist_ok=True)
 os.makedirs(ANIM_ICON_DIR, exist_ok=True)
 os.makedirs(ANIM_COVER_DIR, exist_ok=True)
-os.makedirs(ICO_HISTORY_DIR, exist_ok=True)
 os.makedirs(ANIM_HISTORY_DIR, exist_ok=True)
 os.makedirs(ANIM_HISTORY_VIDEO_DIR, exist_ok=True)
 os.makedirs(ANIM_HISTORY_COVER_DIR, exist_ok=True)
+os.makedirs(ICON_BACKUP_DIR, exist_ok=True)
 os.makedirs(COVER_APPS_DIR, exist_ok=True)
+
+
+def _migrate_legacy_ico_layout():
+    """把旧版平铺布局的素材搬到方案 A 新结构；目标已存在同名文件则跳过，不覆盖。"""
+    import shutil as _shutil
+
+    def _move_files(src, dst, exts=None):
+        if not os.path.isdir(src):
+            return
+        if os.path.normcase(os.path.abspath(src)) == os.path.normcase(os.path.abspath(dst)):
+            return
+        os.makedirs(dst, exist_ok=True)
+        for fn in os.listdir(src):
+            fp = os.path.join(src, fn)
+            if not os.path.isfile(fp):
+                continue
+            if exts is not None and fn.rsplit('.', 1)[-1].lower() not in exts:
+                continue
+            target = os.path.join(dst, fn)
+            if os.path.exists(target):
+                continue
+            try:
+                _shutil.move(fp, target)
+            except Exception:
+                pass
+
+    # 图标候选：旧 ico/library → icon/files
+    _move_files(os.path.join(ICON_DIR, 'library'), ICON_LIBRARY_DIR)
+    # 图标历史：旧 ico/history → icon/history
+    _move_files(os.path.join(ICON_DIR, 'history'), ICO_HISTORY_DIR)
+    # 动画历史正片：旧 anim/history/anim → anim/history/files
+    _move_files(os.path.join(ANIM_HISTORY_DIR, 'anim'), ANIM_HISTORY_VIDEO_DIR)
+    # 动画当前正片：旧 anim 根直属正片 → anim/files（封面/历史子目录为目录，不动）
+    _move_files(ANIM_DIR, ANIM_ICON_DIR, exts=ANIM_EXT)
+    # 散落的 .bak 旧备份 → backup
+    if os.path.isdir(ICON_DIR):
+        for fn in os.listdir(ICON_DIR):
+            fp = os.path.join(ICON_DIR, fn)
+            if os.path.isfile(fp) and '.bak' in fn:
+                target = os.path.join(ICON_BACKUP_DIR, fn)
+                if not os.path.exists(target):
+                    try:
+                        _shutil.move(fp, target)
+                    except Exception:
+                        pass
+
+
+_migrate_legacy_ico_layout()
 
 # 办公区文档白名单扩展名
 DOC_EXT = {'.docx', '.doc', '.pdf', '.pptx', '.ppt', '.xlsx', '.xls', '.txt', '.md'}
@@ -2392,7 +2448,7 @@ def _anim_item(name):
     stem = os.path.splitext(name)[0]
     cover = os.path.join(ANIM_COVER_DIR, stem + '.png')
     src = os.path.join(ANIM_ICON_DIR, name)
-    return {'name': name, 'url': f'/static/ico/anim/{name}',
+    return {'name': name, 'url': f'/static/ico/anim/files/{name}',
             'cover': f'/static/ico/anim/cover/{stem}.png' if os.path.isfile(cover) else '',
             'kind': 'gif' if ext == 'gif' else 'video',
             'bg': _anim_detect_bg(src, name)}
@@ -2498,7 +2554,11 @@ def api_anim_current():
                 bg = _anim_detect_bg(cand, name)
             if not cover:
                 cover = _anim_item(name).get('cover', '')
-    return jsonify(ok=True, active=active, name=ba.get('name', ''), url=ba.get('url', ''),
+            # 落库可能仍是旧平铺路径，按当前正片目录重拼 url
+            url = f'/static/ico/anim/files/{name}'
+    else:
+        url = ba.get('url', '')
+    return jsonify(ok=True, active=active, name=ba.get('name', ''), url=url,
                    cover=cover, kind=ba.get('kind', ''), bg=bg or 'none',
                    crop=ba.get('crop') or {"x": 0, "y": 0, "w": 1, "h": 1})
 

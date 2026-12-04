@@ -91,21 +91,25 @@ APP_ROOT/
     │   └── screenshots/        # 截图
     ├── music/                  # 音乐库
     └── ico/
-        ├── library/            # 图标候选库
-        ├── history/            # 图标历史留痕
-        └── anim/
-            ├── cover/          # 当前品牌动画封面帧
-            └── history/
-                ├── anim/       # 历史正片副本（误删可还原）
-                └── cover/     # 历史封面副本
+        ├── icon.png / icon.ico  # 当前生效图标产物（固定留在 ico 根）
+        ├── icon/
+        │   ├── files/           # 图标候选图片
+        │   └── history/         # 图标历史留痕
+        ├── anim/
+        │   ├── files/           # 当前品牌动画正片 mp4/webm/gif
+        │   ├── cover/           # 当前品牌动画封面帧
+        │   └── history/
+        │       ├── files/       # 历史正片副本（误删可还原）
+        │       └── cover/       # 历史封面副本
+        └── backup/              # 旧 .bak 备份归档
 ```
 
 | 模块 | 素材目录 | 清单 / 引用存放位置 |
 |---|---|---|
 | 整合包 / 软件清单 | 无独立素材目录 | `data.json` 的 `apps`、`custom_software`、`software_categories`、`folders`；程序指向本机磁盘 / 注册表 |
 | 头像 | `uploads/avatar/`、`uploads/avatar_history/` | `data.json` 的 `profile.avatar`、`asset_history.avatar` |
-| 品牌动画 | `ico/anim/`、`ico/anim/cover/`、`ico/anim/history/anim/`、`ico/anim/history/cover/` | `data.json` 的 `brand_anim` |
-| 启动器图标 | `ico/`、`ico/library/`、`ico/history/` | `data.json` 图标引用；缺省回退内置 `shell/icon.png` |
+| 品牌动画 | `ico/anim/files/`、`ico/anim/cover/`、`ico/anim/history/files/`、`ico/anim/history/cover/` | `data.json` 的 `brand_anim` |
+| 启动器图标 | `ico/icon.png`、`ico/icon.ico`、`ico/icon/files/`、`ico/icon/history/` | `data.json` 图标引用；缺省回退内置 `shell/icon.png` |
 
 首启以上条目均为空骨架；本机软件、头像、动画、封面、音乐、壁纸需在使用者自己的机器上重新添加。
 
