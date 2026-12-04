@@ -16,8 +16,8 @@
   # 不录制，仅把已有视频转码入库（用于录屏文件已手动备好的情况）
   python scripts/record_anim.py --name 鸣潮绯雪 --input D:/tmp/raw.mkv
 
-  # 指定素材目录 / ffmpeg
-  python scripts/record_anim.py --name 鸣潮绯雪 --anim-dir "E:/七星启动器/static/ico/anim" --ffmpeg "%LOCALAPPDATA%/JianyingPro/Apps/<版本号>/ffmpeg.exe"
+  # 指定素材目录 / ffmpeg（素材目录缺省取 SEVEN_STARS_ROOT/static/ico/anim）
+  python scripts/record_anim.py --name 鸣潮绯雪 --anim-dir "<便携根>/static/ico/anim" --ffmpeg "%LOCALAPPDATA%/JianyingPro/Apps/<版本号>/ffmpeg.exe"
 """
 import argparse
 import os
@@ -26,8 +26,16 @@ import subprocess
 import sys
 import tempfile
 
-# 运行包便携模式下的素材目录（与后端 ANIM_ICON_DIR 一致）
-DEFAULT_ANIM_DIR = r"E:\七星启动器\static\ico\anim"
+def _default_anim_dir() -> str:
+    """与后端 ANIM_ICON_DIR 一致：<便携根>/static/ico/anim。
+
+    便携根优先取环境变量 SEVEN_STARS_ROOT，其次 STARS_ANIM_DIR 直接给定素材目录；
+    两者都没有则返回空串，由调用方要求用 --anim-dir 显式指定，避免写死本机盘符。
+    """
+    env_root = os.environ.get("SEVEN_STARS_ROOT", "").strip()
+    if env_root:
+        return os.path.join(env_root, "static", "ico", "anim")
+    return os.environ.get("STARS_ANIM_DIR", "").strip()
 
 
 def _list(ffmpeg: str, flag: str) -> list:
@@ -63,10 +71,6 @@ def _candidates(explicit: str) -> list:
         if os.path.isdir(jy):
             for ver in os.listdir(jy):
                 cand.append(os.path.join(jy, ver, "ffmpeg.exe"))
-    cand += [
-        r"E:\Trae CN\resources\app\bin\ffmpeg.exe",
-        r"D:\Seven Stars\ShareX\ffmpeg.exe",
-    ]
     which = shutil.which("ffmpeg")
     if which:
         cand.append(which)
@@ -121,7 +125,7 @@ def main():
     ap.add_argument("--name", required=True, help="素材名（不含扩展名），如 鸣潮绯雪")
     ap.add_argument("--seconds", type=float, default=8.0, help="录制时长（秒），默认 8")
     ap.add_argument("--input", default="", help="已有视频文件；给定则跳过录制直接转码入库")
-    ap.add_argument("--anim-dir", default=DEFAULT_ANIM_DIR, help="anim 素材目录")
+    ap.add_argument("--anim-dir", default="", help="anim 素材目录；缺省取 SEVEN_STARS_ROOT/static/ico/anim 或 STARS_ANIM_DIR")
     ap.add_argument("--ffmpeg", default="", help="手动指定 ffmpeg.exe 路径")
     ap.add_argument("--crf", default="20", help="H.264 CRF，默认 20")
     args = ap.parse_args()
@@ -130,7 +134,9 @@ def main():
     print("录制 ffmpeg:", ff_r)
     print("转码 ffmpeg:", ff_t)
     print("封面 ffmpeg:", ff_c)
-    anim_dir = args.anim_dir
+    anim_dir = args.anim_dir or _default_anim_dir()
+    if not anim_dir:
+        raise SystemExit("未指定素材目录：请用 --anim-dir 指定，或设置 SEVEN_STARS_ROOT / STARS_ANIM_DIR。")
     cover_dir = os.path.join(anim_dir, "cover")
     os.makedirs(anim_dir, exist_ok=True)
     os.makedirs(cover_dir, exist_ok=True)
