@@ -94,15 +94,17 @@ APP_ROOT/
         ├── library/            # 图标候选库
         ├── history/            # 图标历史留痕
         └── anim/
-            ├── cover/          # 品牌动画封面帧
-            └── history/       # 品牌动画历史留痕
+            ├── cover/          # 当前品牌动画封面帧
+            └── history/
+                ├── anim/       # 历史正片副本（误删可还原）
+                └── cover/     # 历史封面副本
 ```
 
 | 模块 | 素材目录 | 清单 / 引用存放位置 |
 |---|---|---|
 | 整合包 / 软件清单 | 无独立素材目录 | `data.json` 的 `apps`、`custom_software`、`software_categories`、`folders`；程序指向本机磁盘 / 注册表 |
 | 头像 | `uploads/avatar/`、`uploads/avatar_history/` | `data.json` 的 `profile.avatar`、`asset_history.avatar` |
-| 品牌动画 | `ico/anim/`、`ico/anim/cover/`、`ico/anim/history/` | `data.json` 的 `brand_anim` |
+| 品牌动画 | `ico/anim/`、`ico/anim/cover/`、`ico/anim/history/anim/`、`ico/anim/history/cover/` | `data.json` 的 `brand_anim` |
 | 启动器图标 | `ico/`、`ico/library/`、`ico/history/` | `data.json` 图标引用；缺省回退内置 `shell/icon.png` |
 
 首启以上条目均为空骨架；本机软件、头像、动画、封面、音乐、壁纸需在使用者自己的机器上重新添加。
@@ -110,6 +112,19 @@ APP_ROOT/
 ## 打包流程
 
 > 打包产物输出到 `dist/`；部署时把 `SevenStarsBackend.exe` 与其 `_internal\` 目录、`picker_daemon.exe` 放入运行目录 `resources\core\`，`app.asar` 放入运行目录 `resources\`。
+
+### 打包方式：脚本 / 配置驱动，不手工改 exe
+
+三条产物线全部由命令行打包器 + 配置文件产出，无需手工编辑 PE 资源：
+
+| 产物 | 打包器 | 配置 / 脚本 | 触发命令 |
+|---|---|---|---|
+| 后端 `SevenStarsBackend.exe` | PyInstaller | `scripts/backend-pkg.spec` | `python -m PyInstaller scripts\backend-pkg.spec` |
+| `picker_daemon.exe` | PyInstaller | `scripts/picker.spec` | `python -m PyInstaller scripts\picker.spec` |
+| 壳 `app.asar` | Node 打包脚本 | `scripts/asar-pack.js` | `node scripts\asar-pack.js` |
+| 壳 `七星启动器.exe`（便携 / 目录） | electron-builder | `shell/package.json` 的 `build` 字段 | `npm run build:dir` / `build:portable` |
+
+打包有先后依赖：**先出后端 onedir 与 `picker_daemon.exe`，再打壳**；electron-builder 的 `extraResources` 会把 `dist/SevenStarsBackend` 目录与 `picker_daemon.exe` 自动塞进运行包 `core/`。
 
 ### 后端主包
 
@@ -135,7 +150,16 @@ node scripts\asar-pack.js
 
 ### 部署前停进程
 
-覆盖产物前先结束：`SevenStarsBackend`、`七星启动器`、`picker_daemon`。
+覆盖产物前先结束：`SevenStarsBackend`、`七星启动器`、`picker_daemon`。运行中的进程会占用 exe 与 `_internal\`，无法直接覆盖。
+
+### 打包前置条件与注意事项
+
+- **工具链需在位**：后端打包依赖 PyInstaller 与后端依赖（Flask、Pillow）；壳打包依赖 `node_modules` 中的 electron、electron-builder，以及 7zip / nsis / electron 等本地缓存。首次构建需联网下载，缓存齐全后可离线出包。
+- **打包顺序**：后端 onedir → `picker_daemon.exe` → 壳 asar / exe；壳的 `extraResources` 以前两步产物为输入，顺序颠倒会导致运行包缺后端。
+- **网络超时不代表脚本失效**：electron-builder 偶发在取发布元数据阶段联网超时；只要本地依赖与缓存已就位，不影响离线出包。
+- **图标在编译期写入**：exe 图标由 PyInstaller spec 的 `icon` 与 electron-builder 的 `win.icon` 在打包时嵌入 PE 资源段；更换图标需重新走打包，不支持运行时回写 exe。
+- **用户数据不打入包**：壁纸、头像、封面、音乐、品牌动画、运行日志均落在便携可写根目录（`.gitignore` 已排除），产物包内只带空骨架。
+- **总装脚本**：当前各产物为分步命令 + spec / 配置驱动；如需一键出包，可将「后端 → picker → 壳 → 组装成品目录 → 压缩 zip」串为一个脚本，顺序与上述依赖一致。
 
 ## 环境变量（均有默认值，无需设置即可运行）
 
