@@ -8,8 +8,11 @@ const fs = require('fs');
 const ROOT = path.join(__dirname, '..');
 const BE_DIR = path.join(ROOT, 'pkg-base');
 const APP_PY = path.join(BE_DIR, 'app.py');
-const PORT = Number(process.env.SEVEN_STARS_PORT) || 5000;
-const BASE_URL = `http://127.0.0.1:${PORT}/`;
+let PORT = Number(process.env.SEVEN_STARS_PORT) || 5000;
+let BASE_URL = `http://127.0.0.1:${PORT}/`;
+// 默认端口被外部进程占用时，依次顺延到这些空闲端口，避免被抢占后健康检查死循环
+const PORT_FALLBACKS = [5050, 5051, 5052, 5053, 5054, 5055, 5056, 5057, 5058, 5059];
+function refreshBaseUrl() { BASE_URL = `http://127.0.0.1:${PORT}/`; }
 const HOTKEY = process.env.SEVEN_STARS_HOTKEY || 'CommandOrControl+Alt+S';
 // 全局导航组合键前缀：不依赖壳窗口焦点即可触发卡片导航，回调只转发消息、不 focus、不抬层级。
 // 可通过环境变量覆盖，如 SEVEN_STARS_NAV_PREFIX="Alt+"。
@@ -107,14 +110,23 @@ async function waitBackendReady(maxTries = 80) {
   return false;
 }
 
-// 纯 TCP 探测 5000 是否在监听：用于区分“端口被半挂进程占用”和“端口已释放”。
-function portListening() {
+// 纯 TCP 探测指定端口是否在监听：用于区分“端口被半挂进程占用”和“端口已释放”。
+function portListening(port = PORT) {
   return new Promise(resolve => {
-    const s = net.connect(PORT, '127.0.0.1');
+    const s = net.connect(port, '127.0.0.1');
     s.setTimeout(500, () => { s.destroy(); resolve(false); });
     s.on('connect', () => { s.destroy(); resolve(true); });
     s.on('error', () => resolve(false));
   });
+}
+
+// 选一个空闲后端端口：优先默认/环境指定端口，被占用则顺延候选段；全部被占才回退默认值。
+async function pickBackendPort(preferred) {
+  const candidates = [preferred, ...PORT_FALLBACKS.filter(p => p !== preferred)];
+  for (const p of candidates) {
+    if (!(await portListening(p))) return p;
+  }
+  return preferred;
 }
 
 // 结束残留后端实例：上一壳遗留的孤儿、半挂进程、PID/环境错乱的旧实例。
@@ -232,6 +244,10 @@ async function startBackendIfNeeded() {
   if (await backendHealthy()) { backendStartedByShell = false; return; }
   await killOldBackends();
   await waitPortReleased();
+  // 默认端口仍被外部进程占用时，顺延到空闲端口，避免后端 bind 不上、健康检查死循环
+  PORT = await pickBackendPort(PORT);
+  refreshBaseUrl();
+  shellDiag(`backend port selected=${PORT}`);
   spawnBackend();
 }
 
@@ -323,6 +339,9 @@ function createWindow() {
       const p = brandImagePath();
       if (p) childWin.setIcon(nativeImage.createFromPath(p));
       childWin.setMenuBarVisibility(false);
+      // 子网页窗口保持普通层级，不继承父壳置顶；就绪后前置，避免被已压底的壳盖住
+      try { childWin.setAlwaysOnTop(false); } catch (_) {}
+      childWin.once('ready-to-show', () => { try { childWin.focus(); } catch (_) {} });
       // 子窗口渲染报错 / 加载失败落盘，便于定位视频播放与按钮失效问题
       const cwc = childWin.webContents;
       cwc.on('did-fail-load', (_e, code, desc, url) => shellDiag(`child did-fail-load ${code} ${desc} ${url}`));
