@@ -2042,19 +2042,32 @@ def _resolve_exe_icon():
     return os.path.join(APP_ROOT, '七星启动器.exe')
 
 
+def _resolve_main_exe():
+    """桌面主程序快捷方式应指向的主程序 exe（打包态便携根下）。"""
+    return os.path.join(APP_ROOT, '七星启动器.exe')
+
+
+def _resolve_web_cmd():
+    """网页版快捷方式应指向的启动脚本（打包态便携根下）。"""
+    return os.path.join(APP_ROOT, '网页版.cmd')
+
+
 def _refresh_shortcut_icons():
     """把桌面 / 任务栏固定 / 开始菜单 / 最近项里指向本启动器的 .lnk 图标指向当前 ico；
-    无 ico 时回退 exe 内嵌图标。只改快捷方式，不动 exe。返回 (ok, message)。"""
+    无 ico 时回退 exe 内嵌图标。顺带校正迁移后失效的目标路径与工作目录；只改快捷方式，
+    不动 exe。返回 (ok, message)。"""
     try:
         ico = _ensure_icon_ico()
         exe = _resolve_exe_icon()
+        main_exe = _resolve_main_exe()
+        web_cmd = _resolve_web_cmd()
         icon_loc = f'{ico},0' if ico and os.path.isfile(ico) else f'{exe},0'
         dirs = _shortcut_dirs()
         if not dirs:
             return False, '未找到可刷新的快捷方式目录'
         # 路径/图标位置走临时 JSON 传入，避免中文与空格拼进命令行
         tmp = tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False, encoding='utf-8')
-        json.dump({'root': APP_ROOT, 'exe': exe, 'icon': icon_loc, 'dirs': dirs},
+        json.dump({'root': APP_ROOT, 'exe': main_exe, 'cmd': web_cmd, 'icon': icon_loc, 'dirs': dirs},
                   tmp, ensure_ascii=False)
         tmp.close()
         tmp_q = tmp.name.replace("'", "''")
@@ -2067,7 +2080,11 @@ def _refresh_shortcut_icons():
               "Get-ChildItem -Path $d -Recurse -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { "
               "try{ $sc=$w.CreateShortcut($_.FullName); $t=($sc.TargetPath -replace '/','\\').TrimEnd('\\'); "
               "$belongs = ($t -and $t.ToLower().StartsWith($root)) -or ($_.Name -match '七星'); "
-              "if($belongs){ $sc.IconLocation=$j.icon; $sc.Save(); $ok++ } } "
+              "if($belongs){ "
+              "$want = if($_.Name -match '网页版'){ $j.cmd } else { $j.exe }; "
+              "$oldOk = $t -and (Test-Path $t) -and $t.ToLower().StartsWith($root); "
+              "if(-not $oldOk){ $sc.TargetPath=$want; $sc.WorkingDirectory=$j.root }; "
+              "$sc.IconLocation=$j.icon; $sc.Save(); $ok++ } } "
               "catch{ $fail += $_.FullName } } }; "
               "try{ [Win32.SS]::SHChangeNotify(0x08000000,0,[IntPtr]::Zero,[IntPtr]::Zero) }catch{}; "
               "([pscustomobject]@{ ok=$ok; fail=$fail }) | ConvertTo-Json -Compress")
