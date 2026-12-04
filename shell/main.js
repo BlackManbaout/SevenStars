@@ -251,19 +251,21 @@ async function startBackendIfNeeded() {
   spawnBackend();
 }
 
-// 首次启动在桌面创建快捷方式（仅打包态）；已存在则不重复创建
+// 启动时确保桌面主程序快捷方式指向当前便携包；已存在也校正目标/工作目录/图标，
+// 避免目录迁移后 lnk 残留旧失效路径。图标优先可写区当前品牌 ico，缺省回退 exe 内嵌图标。
 function createDesktopShortcut() {
   if (!app.isPackaged) return;
   try {
     const exe = process.execPath;
     const root = path.dirname(exe);
     const lnk = path.join(app.getPath('desktop'), '七星启动器.lnk');
-    if (fs.existsSync(lnk)) return;
+    const ico = path.join(portableRoot(), 'static', 'ico', 'icon.ico');
+    const iconLoc = fs.existsSync(ico) ? `${ico},0` : `${exe},0`;
     const ps = [
       `$s=(New-Object -ComObject WScript.Shell).CreateShortcut('${lnk.replace(/'/g, "''")}')`,
       `$s.TargetPath='${exe.replace(/'/g, "''")}'`,
       `$s.WorkingDirectory='${root.replace(/'/g, "''")}'`,
-      `$s.IconLocation='${exe.replace(/'/g, "''")},0'`,
+      `$s.IconLocation='${iconLoc.replace(/'/g, "''")}'`,
       `$s.Description='七星启动器'`,
       `$s.Save()`
     ].join('; ');
