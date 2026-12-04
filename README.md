@@ -20,8 +20,7 @@ SevenStars/
 │   ├── package.json
 │   └── icon.png
 ├── py/
-│   ├── picker_daemon.py          # 文件选择守护进程源码
-│   └── pick_local.py
+│   └── picker_daemon.py          # 文件选择守护进程源码
 ├── tools/                        # 审计 / 体检辅助脚本（不参与运行）
 ├── start/启动器(推荐).bat         # 源码态启动入口（自动探测 Python、安装 Flask）
 ├── scripts/                      # 打包 / 校验脚本（spec、asar、图标生成、校验）
