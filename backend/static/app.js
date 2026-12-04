@@ -1996,7 +1996,7 @@ function openCropModal(file,ar,cb){
   rd.onerror=()=>{ cb&&cb(null); };
   rd.readAsDataURL(file);
 }
-const fsState = { kind:'avatar', types:'image', multi:false, dir:'', parent:'', files:[], dirs:[], sel:new Set(), cb:null, askName:false, nameDefault:'', fromWe:false, viewOnly:false, pickOnly:false, appId:'', renderList:[], renderCount:0 };
+const fsState = { kind:'avatar', types:'image', multi:false, dir:'', parent:'', root:'', files:[], dirs:[], sel:new Set(), cb:null, askName:false, nameDefault:'', fromWe:false, viewOnly:false, pickOnly:false, appId:'', renderList:[], renderCount:0 };
 
 // 命名弹窗：返回 Promise；null=取消，''=自动命名，其他=用户输入的名字
 let nameAskResolve = null;
@@ -2077,7 +2077,7 @@ function applyFsViewMode(){
 async function fsLoad(dir){
   const r = await api('/api/fs/list?kind=' + encodeURIComponent(fsState.kind) + '&types=' + encodeURIComponent(fsState.types) + '&dir=' + encodeURIComponent(dir || '') + (fsState.appId ? '&app_id=' + encodeURIComponent(fsState.appId) : ''));
   if(!r.ok){ showMessage('无法打开', r.message || '未知错误'); return; }
-  fsState.dir = r.dir; fsState.parent = r.parent || '';
+  fsState.dir = r.dir; fsState.parent = r.parent || ''; fsState.root = r.root || '';
   fsState.files = r.files || []; fsState.dirs = r.dirs || [];
   fsState.sel = new Set();
   if($('#fsPathInput')) $('#fsPathInput').value = r.dir;
@@ -2092,11 +2092,60 @@ async function fsLoad(dir){
   const dd = $('#fsDirList'); if(dd){
     dd.innerHTML = '';
     if(r.parent){ const chip = document.createElement('div'); chip.className = 'fs-dir-chip'; chip.textContent = '⬆ 上一级'; on(chip, 'click', () => fsLoad(r.parent)); dd.appendChild(chip); }
-    (r.dirs || []).forEach(d => { const chip = document.createElement('div'); chip.className = 'fs-dir-chip'; chip.textContent = '📁 ' + d.name; chip.title = d.dir; on(chip, 'click', () => fsLoad(d.dir)); dd.appendChild(chip); });
+    (r.dirs || []).forEach(d => {
+      const chip = document.createElement('div');
+      chip.className = 'fs-dir-chip';
+      chip.textContent = '📁 ' + d.name;
+      chip.title = d.dir;
+      on(chip, 'click', () => fsLoad(d.dir));
+      chip.addEventListener('dragover', e => {
+        if(e.dataTransfer.types.includes('text/fs-path') || e.dataTransfer.types.includes('Files')){
+          e.preventDefault(); e.dataTransfer.dropEffect = 'move'; chip.classList.add('drop-target');
+        }
+      });
+      chip.addEventListener('dragleave', () => chip.classList.remove('drop-target'));
+      chip.addEventListener('drop', e => {
+        e.preventDefault(); e.stopPropagation(); chip.classList.remove('drop-target');
+        const src = e.dataTransfer.getData('text/fs-path');
+        if(src){ fsMoveTo([src], d.dir); return; }
+        if(e.dataTransfer.files && e.dataTransfer.files.length){ fsDropUpload(e.dataTransfer.files, d.dir); }
+      });
+      dd.appendChild(chip);
+    });
   }
   if($('#fsImportBtn')) $('#fsImportBtn').textContent = fsState.pickOnly ? (fsState.multi ? `选择（${fsState.sel.size}）` : '选择') : (fsState.multi ? '导入所选（0）' : '选择并导入');
+  fsRenderCrumbs();
   fsRenderFiles();
   if($('#fsInfo')) $('#fsInfo').textContent = `共 ${fsState.files.length} 个可选文件`;
+}
+
+function _fsNorm(p){ return (p||'').replace(/\//g,'\\').replace(/\\+$/,''); }
+
+function fsRenderCrumbs(){
+  const box = $('#fsCrumbs'); if(!box) return; box.innerHTML='';
+  const root = _fsNorm(fsState.root), dir = _fsNorm(fsState.dir);
+  if(!dir) return;
+  let segs = [];
+  const inRoot = root && dir.toLowerCase().startsWith(root.toLowerCase() + '\\');
+  if(!root || !inRoot){
+    segs = [{ label: dir.split('\\').pop() || dir, dir: dir }];
+  } else {
+    segs.push({ label: root.split('\\').pop() || root, dir: root });
+    if(dir.toLowerCase() !== root.toLowerCase()){
+      const rel = dir.slice(root.length).replace(/^\\+/,'');
+      let acc = root;
+      rel.split('\\').filter(Boolean).forEach(part => { acc = acc + '\\' + part; segs.push({ label: part, dir: acc }); });
+    }
+  }
+  segs.forEach((s, i) => {
+    const last = i === segs.length - 1;
+    const cr = document.createElement('span');
+    cr.className = 'fs-crumb' + (last ? ' current' : ' clickable');
+    cr.textContent = s.label;
+    if(!last) on(cr, 'click', () => fsLoad(s.dir));
+    box.appendChild(cr);
+    if(!last){ const sep = document.createElement('span'); sep.className='fs-crumb-sep'; sep.textContent='/'; box.appendChild(sep); }
+  });
 }
 
 const FS_BATCH = 24;
@@ -2163,6 +2212,13 @@ function fsMakeFileEl(f, viewOnly, AUDIO_EXT){
     openRename({ kind: fsState.kind, path: f.path, url: '', name: stem, title: '重命名素材', onDone: () => fsLoad(fsState.dir) });
   });
   if(fsState.sel.has(f.path)) el.classList.add('selected');
+  if(!viewOnly){
+    el.draggable = true;
+    el.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/fs-path', f.path);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+  }
   if(viewOnly){
     on(el, 'click', () => {
       if(f.image){
@@ -2226,6 +2282,28 @@ async function fsImportNow(paths, opts){
   const cb = fsState.cb; fsState.cb = null;
   if(cb) await cb(r.urls || [], r);
   else showMessage('完成', `已导入 ${r.count} 个文件。`);
+}
+
+async function fsMoveTo(paths, targetDir){
+  if(!paths || !paths.length) return;
+  const r = await api('/api/fs/move', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({paths, target_dir:targetDir})});
+  if(!r.ok){ showMessage('移动失败', r.message || '未知错误'); return; }
+  showMessage('完成', `已移动 ${r.count} 个文件。`);
+  fsLoad(fsState.dir);
+}
+
+async function fsDropUpload(fileList, targetDir){
+  const files = [...(fileList || [])];
+  if(!files.length) return;
+  let ok = 0;
+  for(const file of files){
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('target_dir', targetDir || fsState.dir);
+    const r = await api('/api/fs/upload', {method:'POST', body:fd});
+    if(r && r.ok) ok++; else showMessage('上传失败', (r && r.message) || file.name);
+  }
+  if(ok){ showMessage('完成', `已拖入 ${ok} 个文件。`); fsLoad(fsState.dir); }
 }
 
 async function openFilePicker(callback, opts){
@@ -5898,6 +5976,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if(!list.length){ showMessage('提示','当前目录没有可选文件。'); return; }
     fsImportNow(list, {groupPick:true});
   });
+  const fsModalEl = $('#fsModal');
+  if(fsModalEl){
+    fsModalEl.addEventListener('dragover', e => {
+      if(e.dataTransfer.types.includes('Files')){ e.preventDefault(); fsModalEl.classList.add('drag-over'); }
+    });
+    fsModalEl.addEventListener('dragleave', e => {
+      if(!fsModalEl.contains(e.relatedTarget)) fsModalEl.classList.remove('drag-over');
+    });
+    fsModalEl.addEventListener('drop', e => {
+      e.preventDefault(); fsModalEl.classList.remove('drag-over');
+      if(e.dataTransfer.files && e.dataTransfer.files.length) fsDropUpload(e.dataTransfer.files, fsState.dir);
+    });
+  }
 
   on($('#pickLocalBtn'), 'click', () => { pickWallpaperFromPanel(''); });
   on($('#pickWeBtn'), 'click', () => { pickWallpaperFromPanel('', 'we'); });

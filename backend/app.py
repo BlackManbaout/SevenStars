@@ -3241,7 +3241,13 @@ def api_fs_list():
     quick = [q for q in quick_map.get(kind, []) if os.path.isdir(q['dir'])]
     if kind == 'wallpaper' and we_dir:
         quick.append({'label': 'WE 工坊 wallpaper', 'dir': we_dir})
-    return jsonify(ok=True, dir=path, parent=parent, dirs=dirs, files=files,
+    _root_map = {'avatar': AVATAR_DIR, 'avatar_history': AVATAR_HISTORY_DIR, 'cover': COVER_DIR,
+                 'wallpaper': WALLPAPER_DIR, 'audio': AUDIO_DIR, 'music': MUSIC_DIR,
+                 'icon_library': ICON_LIBRARY_DIR, 'anim': ANIM_ICON_DIR,
+                 'icon_history': ICO_HISTORY_DIR, 'anim_history': ANIM_HISTORY_VIDEO_DIR,
+                 'uploads': UPLOAD_DIR, 'backup': BACKUP_DIR, 'data': DATA_DIR}
+    root_dir = path if kind == 'cover_app' else (we_dir if is_we else _root_map.get(kind, path))
+    return jsonify(ok=True, dir=path, parent=parent, root=root_dir, dirs=dirs, files=files,
                    drives=drives, quick=quick, types=types)
 
 
@@ -3284,6 +3290,63 @@ def api_fs_import():
     # 本地条目即对应 mp4/webm 视频本体，复制入库作为可播放壁纸。
     urls = _import_local_paths(src, target, sub, body.get('names') or None, frame_video=False)
     return jsonify(ok=True, urls=urls, count=len(urls))
+
+
+@app.route('/api/fs/move', methods=['POST'])
+def api_fs_move():
+    """把素材文件移动到同允许根下的目标子目录，并同步改写 data.json 中的旧地址引用。"""
+    body = request.get_json(silent=True) or {}
+    paths = body.get('paths') or []
+    target = os.path.abspath(str(body.get('target_dir') or ''))
+    if not paths:
+        return jsonify(ok=False, message='缺少要移动的文件')
+    if not os.path.isdir(target) or not _rename_allowed_root(target):
+        return jsonify(ok=False, message='目标目录不在可管理素材范围内')
+    data = load_data()
+    moved, skipped = [], 0
+    for raw in paths:
+        src = os.path.abspath(str(raw or ''))
+        if not os.path.isfile(src) or not _rename_allowed_root(src):
+            skipped += 1
+            continue
+        if os.path.normcase(os.path.dirname(src)) == os.path.normcase(target):
+            continue
+        ext = os.path.splitext(src)[1]
+        stem = _safe_filename(os.path.splitext(os.path.basename(src))[0]) or '素材'
+        dst = _unique_dst(target, stem, ext)
+        old_url = _local_to_static_url(src)
+        try:
+            shutil.move(src, dst)
+        except Exception:
+            skipped += 1
+            continue
+        _rewrite_url_refs(data, old_url, _local_to_static_url(dst))
+        moved.append(_local_to_static_url(dst))
+    save_data(data)
+    return jsonify(ok=True, moved=moved, count=len(moved), skipped=skipped)
+
+
+@app.route('/api/fs/upload', methods=['POST'])
+def api_fs_upload():
+    """浏览器拖拽文件落盘到指定素材子目录；目标目录须在允许根内。"""
+    f = request.files.get('file')
+    if not f or not f.filename:
+        return jsonify(ok=False, message='没有收到文件')
+    target = os.path.abspath(str(request.form.get('target_dir') or ''))
+    if not os.path.isdir(target) or not _rename_allowed_root(target):
+        return jsonify(ok=False, message='目标目录不在可管理素材范围内')
+    ext = f.filename.rsplit('.', 1)[-1].lower() if '.' in f.filename else ''
+    if ext not in ALLOWED_EXT:
+        return jsonify(ok=False, message='不支持的文件格式')
+    content = f.read()
+    stem = _safe_filename(os.path.splitext(os.path.basename(f.filename))[0]) or '素材'
+    dst = _unique_dst(target, stem, '.' + ext)
+    try:
+        with open(dst, 'wb') as fo:
+            fo.write(content)
+    except Exception as e:
+        return jsonify(ok=False, message=f'保存失败：{e}')
+    return jsonify(ok=True, url=_local_to_static_url(dst), path=dst, name=os.path.basename(dst))
 
 
 @app.route('/api/software/list')
