@@ -80,7 +80,7 @@ def _pick_server_port(preferred):
     return preferred
 
 # 本地版本号（语义版本 major.minor.patch）；更新清单地址可经环境变量覆盖，留空则不做远端检查
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 UPDATE_MANIFEST_URL = os.environ.get('SEVEN_STARS_UPDATE_URL', '').strip()
 
 DATA_DIR = os.path.join(BASE_DIR, 'data')
@@ -119,6 +119,9 @@ ANIM_COVER_DIR = os.path.join(ANIM_ICON_DIR, 'cover')
 # 图标 / 动画历史留痕目录：选用过的素材复制一份留档，候选库原文件保留不动
 ICO_HISTORY_DIR = os.path.join(ICON_DIR, 'history')
 ANIM_HISTORY_DIR = os.path.join(ANIM_ICON_DIR, 'history')
+# 历史库内部细分：anim 存历史正片副本，cover 存历史封面副本，与当前库结构一一对应
+ANIM_HISTORY_VIDEO_DIR = os.path.join(ANIM_HISTORY_DIR, 'anim')
+ANIM_HISTORY_COVER_DIR = os.path.join(ANIM_HISTORY_DIR, 'cover')
 ANIM_EXT = {'mp4', 'webm', 'gif'}
 os.makedirs(MUSIC_DIR, exist_ok=True)
 os.makedirs(ICON_DIR, exist_ok=True)
@@ -127,6 +130,8 @@ os.makedirs(ANIM_ICON_DIR, exist_ok=True)
 os.makedirs(ANIM_COVER_DIR, exist_ok=True)
 os.makedirs(ICO_HISTORY_DIR, exist_ok=True)
 os.makedirs(ANIM_HISTORY_DIR, exist_ok=True)
+os.makedirs(ANIM_HISTORY_VIDEO_DIR, exist_ok=True)
+os.makedirs(ANIM_HISTORY_COVER_DIR, exist_ok=True)
 os.makedirs(COVER_APPS_DIR, exist_ok=True)
 
 # 办公区文档白名单扩展名
@@ -2393,6 +2398,25 @@ def _anim_item(name):
             'bg': _anim_detect_bg(src, name)}
 
 
+def _anim_backfill_covers():
+    """扫描当前动画库，为缺封面的正片补截首帧；ffmpeg 缺失或失败时静默跳过。"""
+    try:
+        if not os.path.isdir(ANIM_ICON_DIR):
+            return
+        for fn in os.listdir(ANIM_ICON_DIR):
+            fp = os.path.join(ANIM_ICON_DIR, fn)
+            if not os.path.isfile(fp):
+                continue
+            ext = fn.rsplit('.', 1)[-1].lower() if '.' in fn else ''
+            if ext not in ANIM_EXT:
+                continue
+            stem = os.path.splitext(fn)[0]
+            if not os.path.isfile(os.path.join(ANIM_COVER_DIR, stem + '.png')):
+                _anim_make_cover(fp, fn)
+    except Exception:
+        pass
+
+
 @app.route('/api/anim-icon/upload', methods=['POST'])
 def api_anim_upload():
     f = request.files.get('file')
@@ -2426,8 +2450,8 @@ def api_anim_apply():
     crop = body.get('crop') or {}
     cand = _safe_join(ANIM_ICON_DIR, name)
     if not cand or not os.path.isfile(cand):
-        # 历史留痕目录回退：把历史副本还原回动画库目录再应用
-        hsrc = _safe_join(ANIM_HISTORY_DIR, name)
+        # 历史留痕目录回退：正片副本在 history/anim、封面副本在 history/cover，还原回动画库再应用
+        hsrc = _safe_join(ANIM_HISTORY_VIDEO_DIR, name)
         if hsrc and os.path.isfile(hsrc):
             dup = _find_dup_by_hash(ANIM_ICON_DIR, hsrc)
             if dup:
@@ -2436,9 +2460,11 @@ def api_anim_apply():
                 ext = name.rsplit('.', 1)[-1].lower()
                 dst = _unique_dst(ANIM_ICON_DIR, os.path.splitext(name)[0], '.' + ext)
                 shutil.copy2(hsrc, dst)
-                hcov = os.path.join(ANIM_HISTORY_DIR, os.path.splitext(name)[0] + '.png')
+                hcov = os.path.join(ANIM_HISTORY_COVER_DIR, os.path.splitext(name)[0] + '.png')
                 if os.path.isfile(hcov):
                     shutil.copy2(hcov, os.path.join(ANIM_COVER_DIR, os.path.splitext(os.path.basename(dst))[0] + '.png'))
+                else:
+                    _anim_make_cover(dst, os.path.basename(dst))
                 cand = dst; name = os.path.basename(dst)
         else:
             return jsonify(ok=False, message='素材不存在')
@@ -2447,11 +2473,11 @@ def api_anim_apply():
                           "crop": {"x": crop.get('x', 0), "y": crop.get('y', 0),
                                    "w": crop.get('w', 1), "h": crop.get('h', 1)}}
     save_data(data)
-    _archive_copy(cand, ANIM_HISTORY_DIR)
+    _archive_copy(cand, ANIM_HISTORY_VIDEO_DIR)
     stem = os.path.splitext(name)[0]
     cov = os.path.join(ANIM_COVER_DIR, stem + '.png')
     if os.path.isfile(cov):
-        _archive_copy(cov, ANIM_HISTORY_DIR)
+        _archive_copy(cov, ANIM_HISTORY_COVER_DIR)
     return jsonify(ok=True)
 
 
@@ -2461,15 +2487,19 @@ def api_anim_current():
     ba = data.get('brand_anim') or {}
     active = bool(ba.get('active') and ba.get('url'))
     bg = ba.get('bg') or ''
+    cover = ba.get('cover', '')
     if active:
         name = ba.get('name', '')
         cand = _safe_join(ANIM_ICON_DIR, name)
         if not cand or not os.path.isfile(cand):
             active = False
-        elif not bg:
-            bg = _anim_detect_bg(cand, name)
+        else:
+            if not bg:
+                bg = _anim_detect_bg(cand, name)
+            if not cover:
+                cover = _anim_item(name).get('cover', '')
     return jsonify(ok=True, active=active, name=ba.get('name', ''), url=ba.get('url', ''),
-                   cover=ba.get('cover', ''), kind=ba.get('kind', ''), bg=bg or 'none',
+                   cover=cover, kind=ba.get('kind', ''), bg=bg or 'none',
                    crop=ba.get('crop') or {"x": 0, "y": 0, "w": 1, "h": 1})
 
 
@@ -2676,7 +2706,7 @@ def api_open_folder():
                'cover': COVER_DIR, 'audio': AUDIO_DIR, 'music': MUSIC_DIR,
                'uploads': UPLOAD_DIR, 'backup': BACKUP_DIR, 'data': DATA_DIR,
                'icon_library': ICON_LIBRARY_DIR, 'anim': ANIM_ICON_DIR,
-               'icon_history': ICO_HISTORY_DIR, 'anim_history': ANIM_HISTORY_DIR}
+               'icon_history': ICO_HISTORY_DIR, 'anim_history': ANIM_HISTORY_VIDEO_DIR}
     key = (request.args.get('dir') or body.get('dir') or '').lower()
     raw = (body.get('path') or '').strip()
     file_url = (body.get('file') or '').strip()
@@ -3119,7 +3149,7 @@ def api_fs_list():
         kind_root = {'avatar': AVATAR_DIR, 'avatar_history': AVATAR_HISTORY_DIR, 'cover': COVER_DIR,
                      'wallpaper': WALLPAPER_DIR, 'audio': AUDIO_DIR, 'music': MUSIC_DIR,
                      'icon_library': ICON_LIBRARY_DIR, 'anim': ANIM_ICON_DIR,
-                     'icon_history': ICO_HISTORY_DIR, 'anim_history': ANIM_HISTORY_DIR,
+                     'icon_history': ICO_HISTORY_DIR, 'anim_history': ANIM_HISTORY_VIDEO_DIR,
                      'uploads': UPLOAD_DIR, 'backup': BACKUP_DIR, 'data': DATA_DIR}
         default_dir = kind_root.get(kind, AVATAR_DIR)
         path = os.path.abspath(raw_dir or default_dir)
@@ -6560,6 +6590,7 @@ if __name__ == '__main__':
         threading.Thread(target=_overlay_watchdog, daemon=True).start()
         threading.Thread(target=_refresh_shortcut_icons, daemon=True).start()
         threading.Thread(target=_sync_nexus_dock_icon, daemon=True).start()
+        threading.Thread(target=_anim_backfill_covers, daemon=True).start()
         # 网页版独立启动：--web 参数或 SEVEN_STARS_OPEN_BROWSER=1 时，打包态启动后也自动唤起浏览器；
         # 壳拉起不带该标识，保持不弹浏览器。
         web_open = ('--web' in sys.argv) or os.environ.get('SEVEN_STARS_OPEN_BROWSER', '').strip() == '1'
