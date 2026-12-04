@@ -3247,6 +3247,8 @@ def api_fs_list():
                  'icon_history': ICO_HISTORY_DIR, 'anim_history': ANIM_HISTORY_VIDEO_DIR,
                  'uploads': UPLOAD_DIR, 'backup': BACKUP_DIR, 'data': DATA_DIR}
     root_dir = path if kind == 'cover_app' else (we_dir if is_we else _root_map.get(kind, path))
+    for _d in dirs:
+        _d['protected'] = _is_protected_dir(_d['dir'])
     return jsonify(ok=True, dir=path, parent=parent, root=root_dir, dirs=dirs, files=files,
                    drives=drives, quick=quick, types=types)
 
@@ -3347,6 +3349,86 @@ def api_fs_upload():
     except Exception as e:
         return jsonify(ok=False, message=f'保存失败：{e}')
     return jsonify(ok=True, url=_local_to_static_url(dst), path=dst, name=os.path.basename(dst))
+
+
+def _protected_dirs():
+    """系统固定结构目录：不可在文件浏览器里删除，避免破坏素材归类与产物引用。"""
+    return {
+        DATA_DIR, BACKUP_DIR,
+        UPLOAD_DIR, WALLPAPER_DIR, WALLPAPER_H264_DIR, AVATAR_DIR, AVATAR_HISTORY_DIR,
+        COVER_DIR, COVER_APPS_DIR, AUDIO_DIR, SHOT_DIR, MUSIC_DIR,
+        ICON_DIR, ICON_TYPE_DIR, ICON_LIBRARY_DIR, ICO_HISTORY_DIR,
+        ANIM_DIR, ANIM_ICON_DIR, ANIM_COVER_DIR, ANIM_HISTORY_DIR,
+        ANIM_HISTORY_VIDEO_DIR, ANIM_HISTORY_COVER_DIR, ICON_BACKUP_DIR,
+    }
+
+
+def _is_protected_dir(path):
+    np = os.path.normcase(os.path.normpath(path))
+    for d in _protected_dirs():
+        if np == os.path.normcase(os.path.normpath(d)):
+            return True
+    return False
+
+
+def _prune_url_refs(data, dead_urls, dead_names):
+    """目录被删后，清除 data.json 中指向被删文件的引用。"""
+    for app in data.get('apps', []):
+        if app.get('cover') in dead_urls:
+            app['cover'] = ''
+    prof = data.get('profile', {})
+    if isinstance(prof, dict) and prof.get('avatar') in dead_urls:
+        prof['avatar'] = ''
+    kept = []
+    for w in data.get('wallpapers', []):
+        if w.get('url') in dead_urls:
+            continue
+        if w.get('cover') in dead_urls:
+            w.pop('cover', None)
+        kept.append(w)
+    data['wallpapers'] = kept
+    hist = data.get('asset_history')
+    if isinstance(hist, dict):
+        for lst in hist.values():
+            if isinstance(lst, list):
+                lst[:] = [v for v in lst if v not in dead_urls]
+    ba = data.get('brand_anim')
+    if isinstance(ba, dict) and (ba.get('url') in dead_urls or ba.get('cover') in dead_urls):
+        ba.update({"active": False, "name": "", "url": "", "cover": "",
+                   "kind": "", "bg": "none", "crop": {"x": 0, "y": 0, "w": 1, "h": 1}})
+    data['music_tracks'] = [t for t in data.get('music_tracks', []) if t.get('file') not in dead_names]
+
+
+@app.route('/api/fs/delete-dir', methods=['POST'])
+def api_fs_delete_dir():
+    """删除允许根内的用户自建子目录（连同内容），WE 工坊与系统固定目录除外。"""
+    body = request.get_json(silent=True) or {}
+    target = os.path.abspath(str(body.get('path') or ''))
+    if not os.path.isdir(target):
+        return jsonify(ok=False, message='目录不存在')
+    if not _rename_allowed_root(target):
+        return jsonify(ok=False, message='该目录不在可管理素材范围内（WE 工坊目录禁止删除）')
+    if _is_protected_dir(target):
+        return jsonify(ok=False, message='系统固定目录不可删除')
+    we_dir = _we_workshop_dir()
+    if we_dir and os.path.normcase(target).startswith(os.path.normcase(we_dir) + os.sep):
+        return jsonify(ok=False, message='WE 工坊目录禁止删除')
+    dead_urls, dead_names = set(), set()
+    for root, _, fnames in os.walk(target):
+        for fn in fnames:
+            fp = os.path.join(root, fn)
+            u = _local_to_static_url(fp)
+            if u:
+                dead_urls.add(u)
+            dead_names.add(fn)
+    data = load_data()
+    try:
+        shutil.rmtree(target)
+    except Exception as e:
+        return jsonify(ok=False, message=f'删除失败：{e}')
+    _prune_url_refs(data, dead_urls, dead_names)
+    save_data(data)
+    return jsonify(ok=True, removed=len(dead_names))
 
 
 @app.route('/api/software/list')

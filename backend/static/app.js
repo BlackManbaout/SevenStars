@@ -2083,7 +2083,21 @@ async function fsLoad(dir){
   if($('#fsPathInput')) $('#fsPathInput').value = r.dir;
   const quick = $('#fsQuickList'); if(quick){
     quick.innerHTML = '';
-    (r.quick || []).forEach(it => { const li = document.createElement('li'); li.textContent = it.label; li.title = it.dir; on(li, 'click', () => { if(/WE/i.test(it.label)){ api('/api/open/we-workshop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(res=>{ if(!res||!res.ok) showMessage('打开失败',(res&&res.message)||'未找到 WE 工坊目录'); }); return; } fsLoad(it.dir); }); quick.appendChild(li); });
+    (r.quick || []).forEach(it => { const li = document.createElement('li'); li.textContent = it.label; li.title = it.dir;
+      on(li, 'click', () => { if(/WE/i.test(it.label)){ api('/api/open/we-workshop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(res=>{ if(!res||!res.ok) showMessage('打开失败',(res&&res.message)||'未找到 WE 工坊目录'); }); return; } fsLoad(it.dir); });
+      if(!/WE/i.test(it.label)){
+        li.addEventListener('dragover', e => {
+          if(e.dataTransfer.types.includes('text/fs-path') || e.dataTransfer.types.includes('Files')){ e.preventDefault(); li.classList.add('drop-target'); }
+        });
+        li.addEventListener('dragleave', () => li.classList.remove('drop-target'));
+        li.addEventListener('drop', e => {
+          e.preventDefault(); e.stopPropagation(); li.classList.remove('drop-target');
+          const src = e.dataTransfer.getData('text/fs-path');
+          if(src){ fsMoveTo([src], it.dir); return; }
+          if(e.dataTransfer.files && e.dataTransfer.files.length){ fsDropUpload(e.dataTransfer.files, it.dir); }
+        });
+      }
+      quick.appendChild(li); });
   }
   const dl = $('#fsDriveList'); if(dl){
     dl.innerHTML = '';
@@ -2095,8 +2109,20 @@ async function fsLoad(dir){
     (r.dirs || []).forEach(d => {
       const chip = document.createElement('div');
       chip.className = 'fs-dir-chip';
-      chip.textContent = '📁 ' + d.name;
       chip.title = d.dir;
+      const label = document.createElement('span');
+      label.className = 'fs-dir-label';
+      label.textContent = '📁 ' + d.name;
+      chip.appendChild(label);
+      if(!fsState.viewOnly && !d.protected){
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'fs-dir-del';
+        del.title = '删除此文件夹及其中素材';
+        del.textContent = '✕';
+        on(del, 'click', e => { e.stopPropagation(); e.preventDefault(); fsDeleteDir(d); });
+        chip.appendChild(del);
+      }
       on(chip, 'click', () => fsLoad(d.dir));
       chip.addEventListener('dragover', e => {
         if(e.dataTransfer.types.includes('text/fs-path') || e.dataTransfer.types.includes('Files')){
@@ -2304,6 +2330,16 @@ async function fsDropUpload(fileList, targetDir){
     if(r && r.ok) ok++; else showMessage('上传失败', (r && r.message) || file.name);
   }
   if(ok){ showMessage('完成', `已拖入 ${ok} 个文件。`); fsLoad(fsState.dir); }
+}
+
+async function fsDeleteDir(d){
+  if(!d || !d.dir) return;
+  const msg = `删除文件夹「${d.name}」及其内全部素材？\n其中被引用的壁纸 / 头像 / 封面 / 品牌动画会一并清除，操作不可恢复。`;
+  if(!confirm(msg)) return;
+  const r = await api('/api/fs/delete-dir', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({path:d.dir})});
+  if(!r.ok){ showMessage('删除失败', r.message || '未知错误'); return; }
+  showMessage('完成', `已删除文件夹，清理 ${r.removed || 0} 个文件。`);
+  fsLoad(fsState.dir);
 }
 
 async function openFilePicker(callback, opts){
@@ -5979,14 +6015,31 @@ document.addEventListener('DOMContentLoaded', () => {
   const fsModalEl = $('#fsModal');
   if(fsModalEl){
     fsModalEl.addEventListener('dragover', e => {
-      if(e.dataTransfer.types.includes('Files')){ e.preventDefault(); fsModalEl.classList.add('drag-over'); }
+      if(e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes('text/fs-path')){ e.preventDefault(); fsModalEl.classList.add('drag-over'); }
     });
     fsModalEl.addEventListener('dragleave', e => {
       if(!fsModalEl.contains(e.relatedTarget)) fsModalEl.classList.remove('drag-over');
     });
     fsModalEl.addEventListener('drop', e => {
       e.preventDefault(); fsModalEl.classList.remove('drag-over');
+      const src = e.dataTransfer.getData('text/fs-path');
+      if(src){ fsMoveTo([src], fsState.dir); return; }
       if(e.dataTransfer.files && e.dataTransfer.files.length) fsDropUpload(e.dataTransfer.files, fsState.dir);
+    });
+  }
+  const fsMainEl = $('#fsMain');
+  if(fsMainEl){
+    fsMainEl.addEventListener('dragover', e => {
+      if(e.dataTransfer.types.includes('text/fs-path') || e.dataTransfer.types.includes('Files')){
+        e.preventDefault(); e.dataTransfer.dropEffect = 'move'; fsMainEl.classList.add('drop-target');
+      }
+    });
+    fsMainEl.addEventListener('dragleave', () => fsMainEl.classList.remove('drop-target'));
+    fsMainEl.addEventListener('drop', e => {
+      e.preventDefault(); e.stopPropagation(); fsMainEl.classList.remove('drop-target');
+      const src = e.dataTransfer.getData('text/fs-path');
+      if(src){ fsMoveTo([src], fsState.dir); return; }
+      if(e.dataTransfer.files && e.dataTransfer.files.length){ fsDropUpload(e.dataTransfer.files, fsState.dir); }
     });
   }
 
