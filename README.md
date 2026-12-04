@@ -36,7 +36,7 @@ SevenStars/
 ### 1. 后端（Flask）
 
 ```powershell
-# 安装依赖（仅 Flask；其传递依赖随装）
+# 安装依赖（Flask + Pillow；其传递依赖随装）
 python -m pip install -r requirements.txt
 
 # 直接运行后端源码（模板 / 静态资源相对 app.py 所在目录解析）
@@ -68,6 +68,45 @@ python app.py      # 默认 http://127.0.0.1:5050
 ```
 
 薄服务只做「页面同源托管 + 接口 / 素材反向代理」，不复制后端业务逻辑；数据与素材全部来自本机正在运行的后端。详见 `web/README.md`。
+
+## 运行时数据目录（首启自动生成，不入库）
+
+> 下列目录与 `data.json` 都属于可写用户数据，已在 `.gitignore` 中排除，仓库内不携带；后端首次启动时自动创建空骨架，整目录可随便携根一起拷贝迁移。
+
+源码态落在源码根目录；打包态落在便携根目录（环境变量 `SEVEN_STARS_ROOT` 可指定），目录不可写时兜底 `%APPDATA%\SevenStars`。
+
+```
+APP_ROOT/
+├── data/
+│   ├── data.json          # 全部配置：应用卡片、书签、笔记、头像/封面引用、品牌动画、软件分类等
+│   └── api_log.json       # 接口日志
+├── backup/                # 备份
+└── static/
+    ├── uploads/
+    │   ├── wallpaper/          # 壁纸
+    │   ├── wallpaper_h264/     # 视频壁纸转码
+    │   ├── avatar/             # 当前头像
+    │   ├── avatar_history/     # 头像历史
+    │   ├── cover/              # 应用封面（含 apps/<app_id>/ 各应用封面历史）
+    │   ├── audio/              # 音频
+    │   └── screenshots/        # 截图
+    ├── music/                  # 音乐库
+    └── ico/
+        ├── library/            # 图标候选库
+        ├── history/            # 图标历史留痕
+        └── anim/
+            ├── cover/          # 品牌动画封面帧
+            └── history/       # 品牌动画历史留痕
+```
+
+| 模块 | 素材目录 | 清单 / 引用存放位置 |
+|---|---|---|
+| 整合包 / 软件清单 | 无独立素材目录 | `data.json` 的 `apps`、`custom_software`、`software_categories`、`folders`；程序指向本机磁盘 / 注册表 |
+| 头像 | `uploads/avatar/`、`uploads/avatar_history/` | `data.json` 的 `profile.avatar`、`asset_history.avatar` |
+| 品牌动画 | `ico/anim/`、`ico/anim/cover/`、`ico/anim/history/` | `data.json` 的 `brand_anim` |
+| 启动器图标 | `ico/`、`ico/library/`、`ico/history/` | `data.json` 图标引用；缺省回退内置 `shell/icon.png` |
+
+首启以上条目均为空骨架；本机软件、头像、动画、封面、音乐、壁纸需在使用者自己的机器上重新添加。
 
 ## 打包流程
 
