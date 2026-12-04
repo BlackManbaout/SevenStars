@@ -26,8 +26,9 @@
     ],
     "extraResources": [
       {
-        "from": "../dist/SevenStarsBackend.exe",
-        "to": "core/SevenStarsBackend.exe"
+        "from": "../dist/SevenStarsBackend",
+        "to": "core",
+        "filter": ["**/*"]
       },
       {
         "from": "../dist/picker_daemon.exe",
