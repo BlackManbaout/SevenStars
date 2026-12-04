@@ -40,18 +40,26 @@ let healthTimer = null;
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const on = (sel, event, fn) => { const el = typeof sel === 'string' ? $(sel) : sel; if (el) el.addEventListener(event, fn); };
 
+// 唤起外部窗口前，先把壳从 TOPMOST 解除、压回锚底层，避免置顶壳盖住资源管理器
+async function _releaseTopForExternal(){
+  try{ if(window.shellAPI&&window.shellAPI.releaseTop) window.shellAPI.releaseTop(); }catch(e){}
+  try{ await api('/shell/bottom?restoreFg=0'); }catch(e){}
+}
 // 按具体文件 / 目录路径打开所在文件夹（后端实时解析路径，跟随当前机器）
 async function openFolderByPath(p){
   if(!p){ showMessage('提示','该条目没有本地路径'); return; }
+  await _releaseTopForExternal();
   const r = await api('/api/open-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:p})});
   if(!r.ok) showMessage('打开失败', r.message || '路径不存在');
 }
 async function openFolderByKey(key){
+  await _releaseTopForExternal();
   const r = await api('/api/open-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dir:key})});
   if(!r.ok) showMessage('打开失败', r.message || '未知错误');
 }
 async function openFolderByFile(url){
   if(!url){ showMessage('提示','该条目没有本地文件'); return; }
+  await _releaseTopForExternal();
   const r = await api('/api/open-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({file:url})});
   if(!r.ok) showMessage('打开失败', r.message || '路径不存在');
 }
@@ -62,6 +70,7 @@ async function openWeWorkshop(){
 
 // ===== 卡片右键上下文菜单（第一批） =====
 async function launchCardApp(app){
+  await _releaseTopForExternal();
   const r=await api('/api/apps/'+app.id+'/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
   if(!r.ok) showMessage('启动失败', r.message||'未知错误');
 }
@@ -1536,6 +1545,9 @@ async function refresh(){
   if(!DATA.bookmarks) DATA.bookmarks=[];
   renderProfile(); renderDock(); renderRowTitle(); renderApps(); renderMenu(); renderSettings(); renderRightDock(); applySelection(); startWallpaperRotation();
   renderBrandAnim();
+  // REPKG-GUI 程序未打包就位时，隐藏对应入口，避免点了报“未找到”
+  const repkgOk = !!DATA.repkg_gui;
+  ['#openRepkgGuiBtn1','#openRepkgGuiBtn2'].forEach(s=>{ const b=$(s); if(b) b.style.display = repkgOk ? '' : 'none'; });
   // 数据就绪后延迟复查：非透视且视频未隐藏时，若被停在暂停态则补播一次，避免首帧卡住不动
   setTimeout(()=>{
     if(document.body.classList.contains('mode-transparent')) return;
@@ -3567,6 +3579,7 @@ async function activateLocalApp(app){
   const f = await api('/api/software/focus', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:app.id}) });
   if (f.ok) { showMessage('已切回', `「${app.name}」窗口已前置。`); return; }
   // 检测不到运行窗口：先尝试拉起启动；启动成功保留右栏图标
+  await _releaseTopForExternal();
   const l = await api('/api/software/launch', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:app.id}) });
   if (l && l.ok) { showMessage('已启动', `「${app.name}」已启动。`); return; }
   // 真正启动失败：再移除图标
@@ -3578,6 +3591,7 @@ async function activateOpenApp(id) {
   // 网页条目：打开时自动把网页面板复位到屏幕中间
   if (app.url) { openWebview(app.url, app.name, app.id); return; }
   if (app.type === 'folder') {
+    await _releaseTopForExternal();
     const r = await api('/api/software/launch', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:app.id}) });
     if (r.ok) showMessage('已打开', `「${app.name}」已在资源管理器打开。`);
     else showMessage('打开失败', r.message || '未知错误');
@@ -3671,7 +3685,7 @@ function renderRightDock() {
     const acts = row.querySelector('.ad-actions');
     if (app.type === 'url' || app.url) {
       const ext = document.createElement('button'); ext.type = 'button'; ext.className = 'ad-action-btn'; ext.title = '外部浏览器打开'; ext.textContent = '↗';
-      on(ext, 'click', e => { e.stopPropagation(); if (app.url) window.open(app.url, '_blank'); });
+      on(ext, 'click', e => { e.stopPropagation(); if (app.url) { _releaseTopForExternal(); window.open(app.url, '_blank'); } });
       acts.appendChild(ext);
     }
     on(row, 'click', e => { if (e.target.classList.contains('ad-close') || e.target.closest('.ad-close')) { e.stopPropagation(); removeOpenApp(app.id); return; } activateOpenApp(app.id); });
@@ -3891,6 +3905,7 @@ function officeBindings(){
     if(del){ await api('/api/docs/'+id,{method:'DELETE'}); await loadOfficeDocs(); return; }
     if(missing){ showMessage('无法打开','该文档路径已找不到，可点顶部「🧹 清理无效」移除。'); return; }
     if(unopenable){ showMessage('无法打开','该文档存在但没有可用的打开程序，可点顶部「🧹 清理无效」移除。'); return; }
+    await _releaseTopForExternal();
     const r=await api('/api/docs/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
     if(!r.ok) showMessage('打开失败',r.message||'未知错误');
   });
@@ -3901,7 +3916,7 @@ function officeBindings(){
     const name=item.dataset.name;
     if(dir){ openFolderByFile(dir.dataset.url); return; }
     if(del){ api('/api/shots/'+encodeURIComponent(name),{method:'DELETE'}).then(loadOfficeShots); return; }
-    const s=officeShots.find(x=>x.name===name); if(s) window.open(s.url,'_blank');
+    const s=officeShots.find(x=>x.name===name); if(s){ _releaseTopForExternal(); window.open(s.url,'_blank'); }
   });
   if(appScan) on(appScan,'click',async ()=>{ const r=await api('/api/office-apps/scan',{method:'POST'}); if(r.ok){ await loadOfficeApps(); showMessage('归集完成',`新加入 ${r.added?r.added.length:0} 个办公软件。`); } });
   if(appAdd) on(appAdd,'click',()=>{ if(appInline){ appInline.classList.toggle('hidden'); if(!appInline.classList.contains('hidden')&&appPath) appPath.focus(); } });
@@ -3919,6 +3934,7 @@ function officeBindings(){
     if(dir){ if(missing){ showMessage('无法打开','该软件路径已找不到，可点顶部「🧹 清理无效」移除。'); return; } openFolderByPath(dir.dataset.path); return; }
     if(del){ await api('/api/office-apps/'+id,{method:'DELETE'}); await loadOfficeApps(); return; }
     if(missing){ showMessage('无法打开','该软件路径已找不到，可点顶部「🧹 清理无效」移除。'); return; }
+    await _releaseTopForExternal();
     const r=await api('/api/software/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
     if(!r.ok) showMessage('启动失败',r.message||'未知错误');
   });
@@ -3934,6 +3950,7 @@ function officeBindings(){
       const id=item.dataset.id;
       if(dir){ openFolderByPath(dir.dataset.path); return; }
       if(del){ await api('/api/apps/'+id,{method:'DELETE'}); await refresh(); renderHubSections(); return; }
+      await _releaseTopForExternal();
       const r=await api('/api/software/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
       if(!r.ok) showMessage('启动失败',r.message||'未知错误');
     });
@@ -4203,6 +4220,7 @@ function renderSoftware() {
       const launchApp=async()=>{
         soundClick();
         if(s.type==='url'){ addOpenApp({id:s.id,name:s.name,icon:'🌐',type:'url',url:s.url}); openWebview(s.url,s.name,s.id); return; }
+        await _releaseTopForExternal();
         const r=await api('/api/software/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.id})});
         if(!r.ok){ showMessage('启动失败',r.message||'未知错误'); return; }
         showMessage('已启动',r.message||'');
@@ -4247,6 +4265,7 @@ function renderSoftware() {
     const launch = async (btn) => {
       if (btn && btn.disabled) return; soundClick(); let old = '';
       if (btn) { btn.disabled = true; old = btn.textContent; btn.textContent = '启动中…'; }
+      await _releaseTopForExternal();
       const r = await api('/api/software/launch', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: s.id}) });
       if (btn) { btn.textContent = old; btn.disabled = false; }
       if (!r.ok) { showMessage('启动失败', r.message || '未知错误'); }
@@ -4537,6 +4556,7 @@ function bindDesktopOnce(){
   });
   const sg=$('#sysEntryGrid'); if(sg) on(sg,'click',async e=>{
     const b=e.target.closest('.sys-entry'); if(!b) return;
+    await _releaseTopForExternal();
     const r=await api('/api/system/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:b.dataset.id})});
     if(!r.ok) showMessage('打开失败', r.message||'未知错误');
   });
@@ -4939,15 +4959,15 @@ async function refreshAnimPreview(){
 function fsAnimItemFromUrl(url){
   let local='';
   if(url && url.includes('/api/fs/preview?path=')){ local=decodeURIComponent(url.split('path=')[1]||''); }
-  const name=(local.split(/[\\/]/).pop()||'动画');
-  const ext=name.rsplit('.',1).pop().toLowerCase();
+  const name=String(local.split(/[\\/]/).pop()||'动画');
+  const ext=name.includes('.')?name.split('.').pop().toLowerCase():'';
   return {name, url, cover:'', kind: ext==='gif'?'gif':'video', bg:''};
 }
 
 // 由文件浏览器选中的条目构造动画裁剪对象；封面取库内 cover 子目录同名 png。
 function animItemFromEntry(it, url){
-  const name=it.name||'动画';
-  const ext=(it.ext||name.rsplit('.',1).pop()||'').toLowerCase();
+  const name=String(it.name||'动画');
+  const ext=(it.ext||(name.includes('.')?name.split('.').pop():'')||'').toLowerCase();
   const stem=name.slice(0, Math.max(0, name.length-ext.length-1));
   return {name, url, cover:`/static/ico/anim/cover/${stem}.png`, kind: ext==='gif'?'gif':'video', bg:''};
 }
@@ -5450,11 +5470,20 @@ function restructureNotesToolbar() {
 }
 
 // ==================== 自动挂起逻辑 ====================
+// 裁剪弹窗被遮罩点击 / ESC 关闭时，先销毁对应 Cropper 实例，避免图片缓冲残留
+function cleanupCropInstance(modalId){
+  try{
+    if(modalId==='cropModal' && cropper){ cropper.destroy(); cropper=null; }
+    else if(modalId==='iconCropModal' && iconCropper){ iconCropper.destroy(); iconCropper=null; }
+    else if(modalId==='animCropModal' && animCropper){ animCropper.destroy(); animCropper=null; }
+  }catch(_){}
+}
 function setupClickOutside() {
-  const special = new Set(['notesModal', 'anchorModal', 'fsModal']);
+  // notes / anchor 有各自的挂起与关闭入口，不走通用遮罩关闭；其余弹窗（含文件选择弹窗）点遮罩空白处即关闭
+  const special = new Set(['notesModal', 'anchorModal']);
   $$('.modal').forEach(el => {
     if(!el || special.has(el.id)) return;
-    on(el, 'click', function(e){ if(e.target === this) closeModal(this); });
+    on(el, 'click', function(e){ if(e.target === this){ cleanupCropInstance(el.id); closeModal(this); } });
   });
   const notesModal = $('#notesModal');
   if(notesModal){ on(notesModal, 'click', function(e){ if(e.target === this) suspendNote(); }); }
@@ -5713,7 +5742,7 @@ document.addEventListener('DOMContentLoaded', () => {
     await refresh(); openDedupModal(dedupKind);
   });
 
-  on($('#detailLaunchBtn'), 'click', async () => { if(!activeAppId) return; const r = await api('/api/apps/'+activeAppId+'/launch',{method:'POST'}); if(!r.ok) showMessage('启动失败',r.message||'未知错误'); });
+  on($('#detailLaunchBtn'), 'click', async () => { if(!activeAppId) return; await _releaseTopForExternal(); const r = await api('/api/apps/'+activeAppId+'/launch',{method:'POST'}); if(!r.ok) showMessage('启动失败',r.message||'未知错误'); });
   on($('#detailFolderBtn'), 'click', () => { const app=(DATA.apps||[]).find(a=>a.id===activeAppId); if(app) openFolderByPath(app.path); });  on($('#detailCategorySave'), 'click', async () => {
     if(!activeAppId) return; const category = $('#detailCategory') ? $('#detailCategory').value : '';
     const r = await api('/api/apps/'+activeAppId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({category})});
@@ -5857,7 +5886,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const nameAskModal = $('#nameAskModal');
   if(nameAskModal){ on(nameAskModal, 'click', function(e){ if(e.target === this) nameAskDone(null); }); }
   on($('#fsUpBtn'), 'click', () => { if(fsState.parent) fsLoad(fsState.parent); });
-  on($('#fsGoBtn'), 'click', () => { const p = $('#fsPathInput') ? $('#fsPathInput').value.trim() : ''; if(p) fsLoad(p); });
+  on($('#fsGoBtn'), 'click', () => { const el=$('#fsPathInput'); const p = el ? el.value.trim().replace(/^["'“”]+|["'“”]+$/g,'') : ''; if(p) openFolderByPath(p); });
   on($('#fsPathInput'), 'keydown', e => { if(e.key === 'Enter'){ const p = e.target.value.trim(); if(p) fsLoad(p); } });
   on($('#fsFilterInput'), 'input', () => fsRenderFiles());
   on($('#fsImportBtn'), 'click', () => fsImportNow());
@@ -5894,6 +5923,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
   async function openRepkgGui(){
+    await _releaseTopForExternal();
     const res=await api('/api/open-repkg-gui',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
     if(!res.ok) showMessage('打开失败',res.message||'未找到 REPKG 工具');
   }
@@ -6164,6 +6194,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if(openModalEls.length){
         // 叠加弹窗时关闭 z-index 最顶层（最后打开）的那个，避免误关底层父弹窗
         const topModal = openModalEls.slice().sort((a,b)=>(parseInt(b.style.zIndex)||0)-(parseInt(a.style.zIndex)||0))[0];
+        cleanupCropInstance(topModal.id);
         closeModal(topModal); return;
       }
       clearSelection();
@@ -6596,7 +6627,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   on($('#wvExternalBtn'), 'click', () => {
     const wv = wvList.find(x => x.id === activeWvId);
-    if (wv && /^https?:/i.test(wv.url)) window.open(wv.url, '_blank');
+    if (wv && /^https?:/i.test(wv.url)) { _releaseTopForExternal(); window.open(wv.url, '_blank'); }
   });
   
   // 动态绑定收藏按钮 (如果 HTML 没加)
@@ -6646,7 +6677,7 @@ document.addEventListener('DOMContentLoaded', () => {
   on($('#wvCopyUrlBtn'), 'click', copyWvUrl);
 
   on($('#aiReloadBtn'), 'click', () => { if(aiCurrent){ const s=aiSiteList().find(x=>x.id===aiCurrent); if(s && $('#aiFrame')) $('#aiFrame').src=s.url; } });
-  on($('#aiExternalBtn'), 'click', () => { if(aiCurrent){ const s=aiSiteList().find(x=>x.id===aiCurrent); if(s) window.open(s.url,'_blank'); } });
+  on($('#aiExternalBtn'), 'click', () => { if(aiCurrent){ const s=aiSiteList().find(x=>x.id===aiCurrent); if(s){ _releaseTopForExternal(); window.open(s.url,'_blank'); } } });
   on($('#aiCloseBtn'), 'click', closeAiPanel);
 
   $$('[data-close]').forEach(b => on(b, 'click', () => { const m = b.closest('.modal'); if(m) closeModal(m); }));

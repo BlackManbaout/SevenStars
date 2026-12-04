@@ -87,7 +87,7 @@
     <span class="wv-address-icon">🌐</span>
     <input type="text" class="wv-address" id="wvAddressInput" placeholder="输入网址或搜索关键词，回车访问" autocomplete="off" spellcheck="false">
     <button class="wv-nav-btn" id="wvCopyUrlBtn" title="复制当前网址">🚉</button>
-    <button class="wv-nav-btn primary" id="wvGoBtn" title="前往（回车）">→</button>
+    <button type="button" class="wv-nav-btn primary" id="wvGoBtn" title="前往（回车）">→</button>
   </div>
   <div class="wv-body"><iframe id="wvFrame" src="about:blank" allow="autoplay; clipboard-read; clipboard-write; microphone; camera; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>
     <div class="wv-drop-overlay" id="wvDropOverlay"></div>
@@ -681,7 +681,7 @@
       <h2 class="fs-title" id="fsTitle">选择本地文件</h2>
       <button class="btn ghost tiny" id="fsUpBtn">⬆ 上一级</button>
       <input type="text" id="fsPathInput" class="wall-url-input fs-path" placeholder="目录路径">
-      <button class="btn ghost tiny" id="fsGoBtn">前往</button>
+      <button type="button" class="btn ghost tiny" id="fsGoBtn">前往</button>
       <input type="text" id="fsFilterInput" class="fs-filter" placeholder="筛选文件名">
     </div>
     <div class="fs-body">

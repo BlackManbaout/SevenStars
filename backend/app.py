@@ -66,6 +66,19 @@ except (TypeError, ValueError):
 # 监听地址：默认仅本机回环（网页版只在本机浏览器使用）；可用环境变量 SEVEN_STARS_HOST 覆盖
 HOST = os.environ.get('SEVEN_STARS_HOST', '127.0.0.1').strip() or '127.0.0.1'
 
+def _pick_server_port(preferred):
+    """bind 前探测端口是否可用；默认端口被占则顺延候选段，避免启动即端口冲突。"""
+    import socket
+    candidates = [preferred] + [p for p in range(5050, 5060) if p != preferred]
+    for p in candidates:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            s.bind((HOST, p)); s.close()
+            return p
+        except OSError:
+            continue
+    return preferred
+
 # 本地版本号（语义版本 major.minor.patch）；更新清单地址可经环境变量覆盖，留空则不做远端检查
 VERSION = "1.0.0"
 UPDATE_MANIFEST_URL = os.environ.get('SEVEN_STARS_UPDATE_URL', '').strip()
@@ -890,6 +903,9 @@ def _spawn_watch(path, work_dir, script=False):
     return True, '已启动'
 
 def _launch_software(item):
+    # 唤起外部程序/目录/网址前，先解除壳置顶并压回底层，避免 TOPMOST 壳盖住外部窗口
+    try: _apply_bottom()
+    except Exception: pass
     typ  = (item.get("type") or "exe").lower()
     path = _resolve_path(item.get("path") or "")
     url  = item.get("url") or ""
@@ -976,6 +992,9 @@ def _doc_openable(path):
 
 def _open_document(path):
     """打开本地文档：先走系统默认关联；关联缺失/损坏时按扩展名回退记事本。返回 (ok, message)。"""
+    # 唤起外部文档窗口前先解除壳置顶，避免被 TOPMOST 壳盖住
+    try: _apply_bottom()
+    except Exception: pass
     if not path or not os.path.exists(path):
         return False, '文档不存在或已移动'
     try:
@@ -1785,7 +1804,8 @@ def _no_cache_for_ui(resp):
 @app.route('/api/state')
 def api_state():
     data = load_data()
-    return jsonify({"ok": True, "pkg_root": PKG_ROOT, **data})
+    repkg_gui = bool(REPKG_GUI and os.path.exists(REPKG_GUI))
+    return jsonify({"ok": True, "pkg_root": PKG_ROOT, "repkg_gui": repkg_gui, **data})
 
 def _url_to_local(u):
     """把前端上传/素材 URL（/static/uploads/... /static/ico/... /static/music/...）映射回本地文件路径。"""
@@ -2652,6 +2672,9 @@ def api_open_folder():
         if not target or not os.path.exists(target):
             return jsonify(ok=False, path=target or file_url, message='文件或文件夹不存在：' + (target or file_url))
         try:
+            # 先解除壳置顶并压回底层，避免 TOPMOST 壳盖住资源管理器
+            try: _apply_bottom()
+            except Exception: pass
             before = _list_explorer_handles()
             _explorer_select(target)
             _center_explorer_async(target, before)
@@ -2664,6 +2687,9 @@ def api_open_folder():
         if not os.path.exists(target):
             return jsonify(ok=False, path=target, message='文件或文件夹不存在：' + target)
         try:
+            # 先解除壳置顶并压回底层，避免 TOPMOST 壳盖住资源管理器
+            try: _apply_bottom()
+            except Exception: pass
             before = _list_explorer_handles()
             if os.path.isfile(target):
                 _explorer_select(target)
@@ -2680,6 +2706,9 @@ def api_open_folder():
     except Exception:
         count = 0
     try:
+        # 先解除壳置顶并压回底层，避免 TOPMOST 壳盖住资源管理器
+        try: _apply_bottom()
+        except Exception: pass
         before = _list_explorer_handles()
         _explorer_open(path)
         _center_explorer_async(path, before)
@@ -2709,6 +2738,8 @@ def api_open_repkg_gui():
     if not REPKG_GUI or not os.path.exists(REPKG_GUI):
         return jsonify(ok=False, message='未找到 REPKG GUI 程序'), 404
     try:
+        try: _apply_bottom()
+        except Exception: pass
         subprocess.Popen([REPKG_GUI], cwd=os.path.dirname(REPKG_GUI))
         return jsonify(ok=True, path=REPKG_GUI)
     except Exception as e:
@@ -2829,7 +2860,10 @@ FS_IMG_EXT = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'}
 FS_MEDIA_EXT = FS_IMG_EXT | {'mp4', 'webm', 'mp3', 'wav', 'flac', 'm4a', 'ogg'}
 
 # 文件浏览下钻时跳过的噪声子目录（依赖/缓存/版本控制），避免把依赖目录里的同名素材误列进来
-_FS_SKIP_DIRS = {'.git', 'node_modules', '__pycache__', '.venv', 'venv', '.cache', '.next'}
+_FS_SKIP_DIRS = {'.git', 'node_modules', '__pycache__', '.venv', 'venv', '.cache', '.next',
+                  # 各素材类型的内部归档/封面/候选库子目录：由对应独立入口管理，不混进直属候选列表
+                  'cover', 'history', 'library', 'avatar_history', 'anim_history',
+                  'audio', 'screenshots', 'apps'}
 
 
 # Wallpaper Engine 工坊订阅目录（AppID 431960）：应用路径反推 + Steam 多库清单(vdf)解析 + 常见盘符兜底，目录迁移后仍可重新定位
@@ -2895,9 +2929,11 @@ def _collect_fs_entries(scan_dirs, exts, depth):
         for root, subdirs, fnames in os.walk(sd):
             rel = os.path.relpath(root, sd)
             cur_depth = 0 if rel == '.' else rel.count(os.sep) + 1
-            if cur_depth >= depth:
-                subdirs[:] = []
             subdirs[:] = [s for s in subdirs if s not in _FS_SKIP_DIRS and not s.startswith('.')]
+            if cur_depth >= depth:
+                # 超出下钻深度：不再继续深入，也不收集该层文件，避免封面/历史等子目录素材混入直属候选
+                subdirs[:] = []
+                continue
             for s in subdirs:
                 if s not in seen_dirs:
                     seen_dirs.add(s); dirs.append({'name': s, 'dir': os.path.join(root, s)})
@@ -3079,7 +3115,9 @@ def api_fs_list():
         _, dirs = _collect_fs_entries(scan_dirs, FS_MEDIA_EXT, 1)
     else:
         depth = 2 if (kind == 'wallpaper' and not raw_dir) else 1
-        dirs, files = _collect_fs_entries(scan_dirs, exts, depth)
+        # 品牌动画候选只收视频/gif；封面图存于 cover 子目录，不列入可选动画素材
+        use_exts = ANIM_EXT if kind in ('anim', 'anim_history') else exts
+        dirs, files = _collect_fs_entries(scan_dirs, use_exts, depth)
     files = files[:400]
     parent = os.path.dirname(path)
     drives = [f'{d}:\\' for d in 'CDEFGH' if os.path.isdir(f'{d}:\\')]
@@ -3888,6 +3926,9 @@ def api_launch_app(app_id):
         save_data(data)
     work_dir = os.path.dirname(path)
     script = path.lower().endswith(('.bat', '.cmd'))
+    # 启动外部程序前先解除壳置顶，避免 TOPMOST 壳盖住程序窗口
+    try: _apply_bottom()
+    except Exception: pass
     ok, msg = _spawn_watch(path, work_dir, script=script)
     if not ok: return jsonify(ok=False, message=msg)
     return jsonify(ok=True, kind='script' if script else 'exe', message=msg)
@@ -5761,6 +5802,9 @@ def api_system_open():
     entry = next((e for e in SYSTEM_ENTRIES if e['id'] == body.get('id')), None)
     if not entry: return jsonify(ok=False, message='入口不存在')
     try:
+        # 唤起系统窗口前先解除壳置顶，避免被 TOPMOST 壳盖住
+        try: _apply_bottom()
+        except Exception: pass
         if entry['kind'] == 'folder':
             if entry['target'].startswith('shell:'):
                 subprocess.Popen(['explorer.exe', entry['target']])
@@ -6493,6 +6537,7 @@ if __name__ == '__main__':
             sys.stderr.write('诊断失败：' + str(e) + '\n')
             sys.exit(1)
     try:
+        PORT = _pick_server_port(PORT)
         _kill_old_instances()
         threading.Thread(target=_ensure_we_rule, daemon=True).start()
         threading.Thread(target=_overlay_watchdog, daemon=True).start()

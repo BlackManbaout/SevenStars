@@ -20,6 +20,7 @@ backend/static/uploads/
 backend/static/ico/
 backend/static/music/
 web/data/
+tools/we_incoming/
 *.log
 *.err
 *.bak-*
