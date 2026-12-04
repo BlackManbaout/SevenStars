@@ -1,6 +1,6 @@
 {
   "name": "seven-stars-shell",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "七星启动器桌面壳（Electron）",
   "author": "Seven Stars",
   "main": "main.js",
@@ -35,11 +35,25 @@
         "to": "core/picker_daemon.exe"
       }
     ],
+    "extraFiles": [
+      {
+        "from": "../pack-root/网页版.cmd",
+        "to": "网页版.cmd"
+      },
+      {
+        "from": "../pack-root/第三方开源清单.txt",
+        "to": "第三方开源清单.txt"
+      },
+      {
+        "from": "../backend/诊断报告.cmd",
+        "to": "诊断报告.cmd"
+      }
+    ],
     "win": {
       "target": [
         "dir"
       ],
-      "icon": "icon.png"
+      "icon": "icon.ico"
     }
   }
 }

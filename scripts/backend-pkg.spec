@@ -4,6 +4,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, '..'))
 PKG = os.path.join(ROOT, 'backend')
+APP_ICON = os.path.join(ROOT, 'shell', 'icon.ico')
 
 # 只收集程序骨架与界面依赖；uploads(素材)、music(用户音乐) 为运行时可写数据，不打入包
 datas = [
@@ -43,6 +44,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name='SevenStarsBackend',
+    icon=APP_ICON,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

@@ -3,6 +3,7 @@
 import os
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, '..'))
+APP_ICON = os.path.join(ROOT, 'shell', 'icon.ico')
 
 a = Analysis(
     [os.path.join(ROOT, 'py', 'picker_daemon.py')],
@@ -23,6 +24,7 @@ exe = EXE(
     a.datas,
     [],
     name='picker_daemon',
+    icon=APP_ICON,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
