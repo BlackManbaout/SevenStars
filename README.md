@@ -110,7 +110,7 @@ APP_ROOT/
 
 ## 打包流程
 
-> 打包产物输出到 `dist/`；部署时把 `SevenStarsBackend.exe`、`picker_daemon.exe` 放入运行目录 `resources\backend\`，`app.asar` 放入运行目录 `resources\`。
+> 打包产物输出到 `dist/`；部署时把 `SevenStarsBackend.exe` 与其 `_internal\` 目录、`picker_daemon.exe` 放入运行目录 `resources\core\`，`app.asar` 放入运行目录 `resources\`。
 
 ### 后端主包
 
