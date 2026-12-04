@@ -6466,7 +6466,7 @@ def _ensure_we_rule():
             return
         with open(cfg_path, "r", encoding="utf-8") as f:
             cfg = json.load(f)
-        # 定位用户段 apprules（兼容 lenovo.general.user 与旧版 lenovo.user 两种层级）
+        # 定位用户段 apprules（兼容 <username>.general.user 与旧版 <username>.user 两种层级）
         rules = None
         for _uname, uval in cfg.items():
             if not isinstance(uval, dict):
