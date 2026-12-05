@@ -1216,6 +1216,8 @@ function initShellFeature(){
       // 点左上七星：本次为整行显隐切换，不在 mousedown 当帧重启壁纸解码，避免与重排同帧叠加掉帧；
       // 是否需要唤醒交给 toggleIcons 按“重新显示”状态错帧处理。
       if(e.target && e.target.closest && e.target.closest('#sunIcon')) return;
+      // 落在任务栏热区条带：按下前先把壳置为穿透，避免当次点击被不穿透壳窗截获
+      if(isTaskbarZone(e.clientY)){ applyIgnore(true, true); return; }
       if(window.__wakeWall) window.__wakeWall();
     });
     const INTERACTIVE=[
@@ -1244,10 +1246,11 @@ function initShellFeature(){
     const TASKBAR_HOTZONE=48;
     let candidateKey='', candidateAt=0;
 
-    function applyIgnore(next){
+    function applyIgnore(next, force){
       if(ignoring===next && pendingNext===null) return;
       const now=Date.now();
-      if(now-lastFlipAt<FLIP_COOLDOWN){ pendingNext=next; return; } // 冷却期挂起，到期补翻
+      // force：任务栏热区等安全穿透区立即落位，不走冷却挂起，避免快速点击时穿透态滞后被壳窗截获
+      if(!force && now-lastFlipAt<FLIP_COOLDOWN){ pendingNext=next; return; } // 冷却期挂起，到期补翻
       lastFlipAt=now;
       ignoring=next;
       pendingNext=null;
@@ -1260,17 +1263,21 @@ function initShellFeature(){
       if(pendingNext===null) return;
       if(Date.now()-lastFlipAt>=FLIP_COOLDOWN) applyIgnore(pendingNext);
     }, FLIP_COOLDOWN);
-    // 面板/浮层是否处于顶层抬起态（此时壳被置 TOPMOST，底边才会压住任务栏热区）
-    function shellHeldTop(){
-      return anyModalOpen() ||
-        ($('#webviewPanel') && $('#webviewPanel').classList.contains('show')) ||
-        ($('#aiPanel') && $('#aiPanel').classList.contains('show'));
+    // 底部任务栏热区条带（独立模式除外）：面板抬起与否都计入，任务栏弹出时该条带必须直达系统任务栏
+    function isTaskbarZone(y){
+      return typeof y==='number' && y>=0 && !document.body.classList.contains('mode-independent')
+        && y>=window.innerHeight-TASKBAR_HOTZONE;
     }
     function hitTest(el, y){
       const independent = document.body.classList.contains('mode-independent');
+      // 底部任务栏热区：强制立即穿透，跳过冷却与边界确认，避免快速点击时穿透态滞后、被不穿透壳窗截获
+      if(isTaskbarZone(y)){
+        if(lastHitKey!=='out'){ lastHitKey='out'; candidateKey=''; }
+        applyIgnore(true, true);
+        return;
+      }
       let key;
       if(!el){ key='out'; }
-      else if(typeof y==='number' && y>=0 && !independent && shellHeldTop() && y>=window.innerHeight-TASKBAR_HOTZONE){ key='out'; } // 抬起态：底部任务栏热区条带穿透
       else if(el.closest(INTERACTIVE) || el.closest('.card') || el.closest('.carousel')){ key='in'; }
       else if(independent){ key='in'; } // 独立模式：底板不透下层，壳内其余区域都接收鼠标
       else if(el.closest(PASS_THROUGH)){ key='out'; } // 混合/透视：透明共同区域穿透到下层 WE
@@ -1303,6 +1310,8 @@ function initShellFeature(){
 
     function onMove(e){
       if(e.buttons!==0) return; // 拖拽/划条手势中不切换，避免打断手势
+      // 任务栏热区条带绕过节流即时命中，保证指针一进入底部条带立刻穿透
+      if(isTaskbarZone(e.clientY)){ hitTest(document.elementFromPoint(e.clientX,e.clientY), e.clientY); return; }
       const now=Date.now();
       if(now-lastMoveAt<MOVE_THROTTLE) return;
       lastMoveAt=now;
