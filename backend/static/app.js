@@ -23,6 +23,40 @@ let lastOpenWvAt = 0;
 let wvSuspendedAt = 0;
 let wvUnloaded = false;
 const WV_UNLOAD_AFTER = 10 * 60 * 1000;
+// 面板/拖拽底部避让系统任务栏的安全边距(px)：避免壳窗与面板覆盖屏幕最底边的任务栏呼出热区
+const WV_BOTTOM_SAFE = 56;
+
+// 每个标签挂独立 iframe：切换只显隐、不重载，保留表单/滚动/播放状态，互不挤占
+function wvStage(){ return $('#wvFrameStage'); }
+function ensureWvFrame(wv){
+  if(!wv) return null;
+  if(wv.frame && wv.frame.isConnected) return wv.frame;
+  const fr = document.createElement('iframe');
+  fr.className = 'wv-frame';
+  fr.dataset.wvId = wv.id;
+  fr.setAttribute('allow', 'autoplay; clipboard-read; clipboard-write; microphone; camera; fullscreen');
+  fr.setAttribute('allowfullscreen', '');
+  fr.setAttribute('referrerpolicy', 'no-referrer');
+  fr.src = embedUrl(wv.url);
+  wv.frame = fr;
+  const stage = wvStage();
+  if(stage) stage.appendChild(fr);
+  return fr;
+}
+function showWvFrame(id){
+  const stage = wvStage(); if(!stage) return;
+  stage.querySelectorAll('iframe.wv-frame').forEach(fr=>{
+    fr.classList.toggle('active', fr.dataset.wvId === id);
+  });
+}
+function detachWvFrame(wv){
+  if(wv && wv.frame){ try{ wv.frame.remove(); }catch(_){} wv.frame = null; }
+}
+// 回收/重载后 frame 停在 about:blank 时，按 url 重新装载
+function reloadIfBlank(fr, url){
+  if(fr && fr.src && !/about:blank/i.test(fr.src)) return;
+  if(fr) fr.src = embedUrl(url);
+}
 
 let SOFTWARE = [];
 let SOFT_CATS = [];
@@ -1867,7 +1901,9 @@ function renderWvTabs() {
       e.stopPropagation();
       activeWvId = wv.id;
       wvSuspendedAt = 0; wvUnloaded = false;
-      if ($('#wvFrame')) $('#wvFrame').src = embedUrl(wv.url);
+      const fr = ensureWvFrame(wv);
+      reloadIfBlank(fr, wv.url);
+      showWvFrame(wv.id);
       if ($('#wvAddressInput')) $('#wvAddressInput').value = wv.url;
       renderWvTabs();
     });
@@ -1879,12 +1915,16 @@ function renderWvTabs() {
     closeBtn.onclick = (e) => {
       e.stopPropagation();
       if (wv.appId) removeOpenApp(wv.appId);
+      detachWvFrame(wv);
       wvList = wvList.filter(x => x.id !== wv.id);
       if (activeWvId === wv.id) {
         if (wvList.length) {
           activeWvId = wvList[0].id;
-          if ($('#wvFrame')) $('#wvFrame').src = embedUrl(wvList[0].url);
-          if ($('#wvAddressInput')) $('#wvAddressInput').value = wvList[0].url;
+          const w0 = wvList[0];
+          const f0 = ensureWvFrame(w0);
+          reloadIfBlank(f0, w0.url);
+          showWvFrame(w0.id);
+          if ($('#wvAddressInput')) $('#wvAddressInput').value = w0.url;
         } else { closeWebview(); return; }
       }
       renderWvTabs(); updateRestoreWidget();
@@ -1906,17 +1946,19 @@ function resetWebviewPanelPos(){
 function openWebview(url, title, appId) {
   let wv = wvList.find(x => x.url === url);
   if (!wv) {
-    wv = { id: uuidv4(), url, title: title || url, appId: appId || null };
+    wv = { id: uuidv4(), url, title: title || url, appId: appId || null, frame: null };
     wvList.push(wv);
-    if (wvList.length > 5) wvList.shift();
+    while (wvList.length > 5) { const old = wvList.shift(); detachWvFrame(old); }
   } else if (appId && !wv.appId) {
     wv.appId = appId;
   }
   activeWvId = wv.id;
   lastOpenWvAt = Date.now();
   wvSuspendedAt = 0; wvUnloaded = false;
+  const fr = ensureWvFrame(wv);
+  reloadIfBlank(fr, url);
+  showWvFrame(wv.id);
   if($('#wvAddressInput')) $('#wvAddressInput').value = url;
-  if($('#wvFrame')) $('#wvFrame').src = embedUrl(url);
   resetWebviewPanelPos();
   if($('#webviewPanel')){ $('#webviewPanel').classList.add('show'); raiseShell(); if(window.__syncDeckState) window.__syncDeckState(); }
   wallDiag('webview');
@@ -1962,17 +2004,19 @@ function updateRestoreWidget() {
 function closeWebview() {
   let closed = [];
   if (activeWvId) { closed = wvList.filter(x => x.id === activeWvId); wvList = wvList.filter(x => x.id !== activeWvId); } else { closed = wvList; wvList = []; }
-  closed.forEach(w => { if (w.appId) removeOpenApp(w.appId); });
+  closed.forEach(w => { if (w.appId) removeOpenApp(w.appId); detachWvFrame(w); });
   if (wvList.length === 0) {
+    const stage = wvStage(); if (stage) stage.innerHTML = '';
     if($('#webviewPanel')) $('#webviewPanel').classList.remove('show'); lowerShell(); if(window.__syncDeckState) window.__syncDeckState();
-    if($('#restoreWidget')) $('#restoreWidget').classList.remove('show'); 
-    if($('#wvFrame')) $('#wvFrame').src = 'about:blank'; 
-    if($('#wvAddressInput')) $('#wvAddressInput').value = ''; 
+    if($('#restoreWidget')) $('#restoreWidget').classList.remove('show');
+    if($('#wvAddressInput')) $('#wvAddressInput').value = '';
     activeWvId = null;
   } else {
     activeWvId = wvList[0].id;
     const wv = wvList[0];
-    if ($('#wvFrame')) $('#wvFrame').src = embedUrl(wv.url);
+    const f0 = ensureWvFrame(wv);
+    reloadIfBlank(f0, wv.url);
+    showWvFrame(wv.id);
     if ($('#wvAddressInput')) $('#wvAddressInput').value = wv.url;
   }
   resetWebviewPanelPos(); // 清除拖出屏外的残留位移，头部条不再卡在底部遮挡点击
@@ -5639,8 +5683,10 @@ function reclaimIdleMemory(){
     // 1) 挂起网页超时卸载：面板隐藏超过阈值后，把驻留解码的 iframe 置 about:blank；
     //    wvList 保留 url，重新打开/切标签时现有逻辑会重新赋 src 自动重载。
     if(!panelOpen && wvList.length && wvSuspendedAt && !wvUnloaded && Date.now()-wvSuspendedAt >= WV_UNLOAD_AFTER){
-      const fr=$('#wvFrame');
-      if(fr && fr.src && !/about:blank/i.test(fr.src)){ fr.src='about:blank'; }
+      const stage=wvStage();
+      if(stage) stage.querySelectorAll('iframe.wv-frame').forEach(fr=>{
+        if(fr.src && !/about:blank/i.test(fr.src)){ fr.src='about:blank'; }
+      });
       wvUnloaded=true;
     }
     // 2) 裁剪弹窗/添加应用弹窗都未打开时，销毁残留 Cropper 实例，释放封面图片引用
@@ -6645,7 +6691,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   on($('#wvRefreshBtn'), 'click', () => {
     const wv = wvList.find(x => x.id === activeWvId);
-    if (wv && $('#wvFrame')) $('#wvFrame').src = embedUrl(wv.url);
+    if (wv) { const fr = ensureWvFrame(wv); if (fr) fr.src = embedUrl(wv.url); }
   });
   on($('#wvSuspendBtn'), 'click', suspendWebview);
   on($('#wvCloseBtn'), 'click', closeWebview);
@@ -6735,9 +6781,9 @@ document.addEventListener('DOMContentLoaded', () => {
         panel.classList.add('wv-no-transition');
         head.classList.add('wv-grabbing');
       }
-      // 允许大部分区域移出屏幕，只保留一小条可见
+      // 允许大部分区域移出屏幕，只保留一小条可见；底部钳制在任务栏安全边距之上，不盖住屏幕最底边热区
       const minX = -(bx + pw - KEEP_X), maxX = window.innerWidth - KEEP_X - bx;
-      const minY = -(by + ph - KEEP_Y), maxY = window.innerHeight - KEEP_Y - by;
+      const minY = -(by + ph - KEEP_Y), maxY = (window.innerHeight - WV_BOTTOM_SAFE) - ph - by;
       setT(clamp(t0x + (e.clientX - sx), minX, maxX), clamp(t0y + (e.clientY - sy), minY, maxY));
     });
     on(document, 'mouseup', () => { if(pending) { started ? endDrag() : (pending = false); } });
@@ -6764,7 +6810,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const wv = wvList.find(x => x.id === activeWvId) || wvList[0];
     activeWvId = wv.id;
     wvSuspendedAt = 0; wvUnloaded = false;
-    if ($('#wvFrame')) $('#wvFrame').src = embedUrl(wv.url);
+    const fr = ensureWvFrame(wv);
+    reloadIfBlank(fr, wv.url);
+    showWvFrame(wv.id);
     if ($('#wvAddressInput')) $('#wvAddressInput').value = wv.url;
     renderWvTabs();
     syncOpenAppsHealth();

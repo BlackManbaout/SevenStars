@@ -270,7 +270,7 @@ body.sun-active .brand-sub { font-size:11.5px; letter-spacing:.18em; }
 .add-card .card-label { position:static; background:none; padding:0; text-align:center; }
 
 /* 通用 Webview 面板 */
-.webview-panel { --wv-tx: 0px; --wv-ty: 0px; position: fixed; inset: 100px 96px 24px 96px; background: var(--modal); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--shadow-3); z-index:3900; display: flex; flex-direction: column; overflow: hidden; opacity: 0; pointer-events: none; transform: translate(var(--wv-tx), var(--wv-ty)) translateY(100vh); transition:transform var(--t-base),opacity var(--t-base); }
+.webview-panel { --wv-tx: 0px; --wv-ty: 0px; position: fixed; inset: 100px 96px 32px 96px; background: var(--modal); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--shadow-3); z-index:3900; display: flex; flex-direction: column; overflow: hidden; opacity: 0; pointer-events: none; transform: translate(var(--wv-tx), var(--wv-ty)) translateY(100vh); transition:transform var(--t-base),opacity var(--t-base); }
 .webview-panel.show { opacity: 1; pointer-events: auto; transform: translate(var(--wv-tx), var(--wv-ty)) translateY(0); }
 .wv-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border); background: rgba(0,0,0,.2); flex: 0 0 auto; gap:10px; cursor: grab; user-select: none; }
 .wv-head.wv-grabbing { cursor: grabbing; }
@@ -293,7 +293,9 @@ body.sun-active .brand-sub { font-size:11.5px; letter-spacing:.18em; }
 .wv-nav-btn.primary { background:var(--accent); border-color:var(--accent); }
 .wv-nav-btn.primary:hover { background:var(--accent-strong); }
 .wv-body { flex: 1; position: relative; background: #fff; min-height: 0; }
-.wv-body iframe { width: 100%; height: 100%; border: none; display: block; }
+.wv-frame-stage { position: absolute; inset: 0; }
+.wv-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: none; display: none; }
+.wv-frame.active { display: block; }
 .wv-drop-overlay { position:absolute; inset:0; z-index:14; background:var(--accent-tint-soft); opacity:0; pointer-events:none; transition:opacity .12s; }
 .wv-body.dragging .wv-drop-overlay { opacity:1; pointer-events:auto; }
 .wv-drop-hint { position:absolute; inset:12px; border:2px dashed var(--accent-border); border-radius:var(--r-xl); background:var(--accent-tint); color:var(--text-1); font-size:18px; display:none; place-items:center; pointer-events:none; z-index:16; }

@@ -275,12 +275,18 @@ function createDesktopShortcut() {
 
 // ---------- 窗口（B 方案：透明穿透控件 overlay） ----------
 function createWindow() {
-  const { workArea } = screen.getPrimaryDisplay();
+  const disp = screen.getPrimaryDisplay();
+  const wa = disp.workArea, bd = disp.bounds;
+  // 自动隐藏任务栏场景下 Windows 不一定把任务栏高度计入 workArea；以物理全屏高度为准，
+  // 底部主动留出安全边距，不覆盖屏幕最底边的任务栏呼出/点击热区，避免多开网页置顶时点不到任务栏。
+  const SHELL_BOTTOM_SAFE = 56;
+  const baseHeight = Math.min(wa ? wa.height : bd.height, bd.height);
+  const shellHeight = Math.max(baseHeight - SHELL_BOTTOM_SAFE, 400);
   win = new BrowserWindow({
-    x: workArea.x,
-    y: workArea.y,
-    width: workArea.width,
-    height: workArea.height,
+    x: wa ? wa.x : bd.x,
+    y: wa ? wa.y : bd.y,
+    width: bd.width,
+    height: shellHeight,
     frame: false,
     transparent: process.env.STARS_OPAQUE !== '1',
     backgroundColor: process.env.STARS_OPAQUE === '1' ? '#0a0e15' : '#00000000',
@@ -374,7 +380,7 @@ function createWindow() {
   if (process.env.SHELL_DEBUG === '1') win.webContents.openDevTools({ mode: 'detach' });
 
   const b = win.getBounds();
-  dumpLog(`[shell] window created x=${b.x} y=${b.y} w=${b.width} h=${b.height} transparent=${win.isTransparent && win.isTransparent()}`);
+  dumpLog(`[shell] window created x=${b.x} y=${b.y} w=${b.width} h=${b.height} bd=${bd.width}x${bd.height} wa=${wa ? wa.width + 'x' + wa.height : 'na'} transparent=${win.isTransparent && win.isTransparent()}`);
   const bottomMost = () => { if (Date.now() - raiseAt < 1500) return; backendPost('shell/bottom'); };
   // show 后 Z 序稳定需要一帧：立即压底一次，300ms 后复检一次，避免被 show/focus 抬到普通层最前
   bottomMostSoon = () => { bottomMost(); setTimeout(bottomMost, 300); };
