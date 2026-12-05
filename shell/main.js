@@ -278,8 +278,8 @@ function createWindow() {
   const disp = screen.getPrimaryDisplay();
   const wa = disp.workArea, bd = disp.bounds;
   // 自动隐藏任务栏场景下 Windows 不一定把任务栏高度计入 workArea；以物理全屏高度为准，
-  // 底部主动留出安全边距，不覆盖屏幕最底边的任务栏呼出/点击热区，避免多开网页置顶时点不到任务栏。
-  const SHELL_BOTTOM_SAFE = 56;
+  // 底部只留一条很薄的任务栏呼出/点击热区，避免整行应用卡片被抬得过高。
+  const SHELL_BOTTOM_SAFE = 3;
   const baseHeight = Math.min(wa ? wa.height : bd.height, bd.height);
   const shellHeight = Math.max(baseHeight - SHELL_BOTTOM_SAFE, 400);
   win = new BrowserWindow({
