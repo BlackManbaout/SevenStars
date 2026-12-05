@@ -1,4 +1,6 @@
 # 七星启动器后端运行依赖（源码态运行时安装；打包态已由 PyInstaller 收集进 exe）
 # 安装：python -m pip install -r requirements.txt
-Flask>=3.1,<4
-Pillow>=10.0,<12
+# 版本口径与已验证打包产物保持一致：Flask/Werkzeug 固定实测版本，Pillow 给兼容区间（实测 13.0.0）。
+Flask==3.1.3
+Werkzeug==3.1.9
+Pillow>=10.4,<14

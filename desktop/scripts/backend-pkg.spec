@@ -17,7 +17,7 @@ hidden = [
     'flask', 'jinja2', 'jinja2.ext', 'jinja2.utils', 'werkzeug', 'markupsafe',
     'itsdangerous', 'click', 'blinker',
     'PIL', 'PIL.Image', 'PIL.ImageOps',
-    'diagnostics',
+    'diagnostics', 'security',
 ]
 
 # 主后端不使用 tkinter / 重型数据科学库，显式排除以瘦身（PIL 用于 exe 图标抽取，保留）

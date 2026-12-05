@@ -254,6 +254,38 @@ node desktop\scripts\asar-pack.js
 - 应用卡片、整合包软件清单、Wallpaper Engine 放行规则属于本机功能数据；骨架在新机器上可独立启动，这些条目需按本机软件重新指向。
 - `desktop/tools/` 下为数据审计与路由体检脚本，不参与产品运行。
 
+## 开发自检与纯净包组装
+
+### 本地自检（提交 / 出包前）
+
+```powershell
+python desktop\scripts\ci_check.py
+```
+
+依次执行后端语法编译、双模板一致性校验、`tests/` 下的 unittest 回归；任一失败即非零退出。
+
+### 已落地的清理与加固
+
+- 依赖口径对齐并固定：后端 `Flask==3.1.3` / `Werkzeug==3.1.9`，网页版 Flask 区间与后端一致。
+- KaTeX 字体仅保留 woff2（剔除 ttf / woff），现代 Chromium / Edge 均可正常渲染。
+- 两份 `index.html` 逐行对齐，并由 `check_templates.py` 防止再次漂移。
+- 新增 `desktop/backend/security.py`：回环来源校验（拒绝非回环地址与非回环跨源 Origin）、笔记富文本白名单清洗（剥离 `script / iframe / on* 事件 / javascript: 与非图片 data: 协议`）。
+- `.gitignore` 补齐开发期备份与本地环境文件排除规则。
+
+### 组装干净运行包
+
+```powershell
+python desktop\scripts\assemble_clean.py --src "<现有运行包根>" --dst "dist-clean"
+```
+
+脚本只搬运已编译产物，剔除备份目录 / `*.bak*` / 用户素材 / 多余语言包 / 日志，并重建空素材骨架；**不会改动源运行包**。
+
+### 已知边界（后续迭代项）
+
+- `backend/app.py` 与 `static/app.js` 仍是大体量单文件，本次仅抽离了无副作用的 `security.py`；按模块（路径解析 / 注册表定位 / 窗口层级 / 素材归档 / 前端视图）的彻底拆分需要可运行的回归环境配合，未在本轮强行拆分以免引入崩溃。
+- 安全加固已随本轮重新构建进入后端 `SevenStarsBackend.exe`、`picker_daemon.exe` 与 `app.asar`；Electron 壳 `七星启动器.exe` 沿用旧包二进制，未重新走 electron-builder 打包。产物目前仅通过后端 `--diag` 冒烟，完整 GUI 启动回归尚待在解压后的干净包内实测。
+- `tests/` 目前覆盖安全模块；窗口层级、注册表定位等强 Windows 耦合逻辑尚未补自动化测试。
+
 ## 许可
 
 源码以 **MIT** 许可发布，见 [`LICENSE`](./LICENSE)；第三方组件与字体的许可证见 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。

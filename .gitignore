@@ -8,11 +8,22 @@ venv/
 # ===== Node / Electron =====
 node_modules/
 dist/
+dist-clean/
 build/
 build_tmp*/
 *.asar
 *.exe
 *.app
+
+# ===== 开发期备份 / 回滚残留（不进入源码仓与发布包）=====
+backup-*/
+*.bak
+*.bak-*
+*.bak[0-9]*
+
+# ===== 本地环境 =====
+.env
+.env.*
 
 # ===== 运行时可写数据（用户数据 / 素材 / 日志，不入库）=====
 data/

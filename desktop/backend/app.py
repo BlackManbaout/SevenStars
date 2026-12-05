@@ -20,6 +20,7 @@ import socket
 import webbrowser
 from datetime import datetime
 from flask import Flask, request, jsonify, render_template, Response, send_file
+import security
 
 # 无控制台（windowed 打包）模式下 stdout/stderr 可能为 None，兜底到 devnull 避免写入崩溃
 if sys.stdout is None:
@@ -834,6 +835,15 @@ if not os.path.exists(REPKG_GUI):
 app = Flask(__name__, template_folder=os.path.join(RESOURCE_DIR, 'templates'), static_folder=os.path.join(RESOURCE_DIR, 'static'))
 app.config['TEMPLATES_AUTO_RELOAD'] = True
 app.jinja_env.auto_reload = True
+
+
+@app.before_request
+def _enforce_loopback():
+    """只允许本机回环来源；拒绝非回环远程地址与非回环跨源 Origin。"""
+    ok, status, msg = security.check_request(request)
+    if not ok:
+        return jsonify(ok=False, message=msg), status
+    return None
 
 RECOMMENDED = [
     {"id": "rec-bili",    "name": "哔哩哔哩网页版", "desc": "视频社区",       "url": "https://www.bilibili.com/"},
@@ -4874,7 +4884,7 @@ def api_add_note():
     data = load_data()
     body = request.get_json(force=True, silent=True) or {}
     name = (body.get('name') or '').strip() or '新笔记'
-    content = body.get('content') or ''
+    content = security.sanitize_html(body.get('content') or '')
     note = {"id": uuid.uuid4().hex, "name": name, "content": content, "anchors": body.get('anchors') or [], "pinned": False, "created_at": datetime.now().isoformat(timespec='seconds'), "updated_at": datetime.now().isoformat(timespec='seconds')}
     data.setdefault('notes', []).append(note)
     save_data(data)
@@ -4888,7 +4898,7 @@ def api_update_note(nid):
     body = request.get_json(force=True, silent=True) or {}
     touched = False
     if 'name' in body and body['name'] is not None: note['name'] = str(body['name']).strip() or note['name']; touched = True
-    if 'content' in body and body['content'] is not None: note['content'] = str(body['content']); touched = True
+    if 'content' in body and body['content'] is not None: note['content'] = security.sanitize_html(body['content']); touched = True
     if 'pinned' in body: note['pinned'] = bool(body['pinned'])
     if 'anchors' in body and body['anchors'] is not None: note['anchors'] = body['anchors']
     if touched: note['updated_at'] = datetime.now().isoformat(timespec='seconds')
