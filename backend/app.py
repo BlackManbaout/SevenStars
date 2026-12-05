@@ -1466,8 +1466,14 @@ if os.name == 'nt':
         _user32.GetWindowTextLengthW.argtypes = [ctypes.c_void_p]
         _user32.GetWindowTextW.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
         _user32.GetClassNameW.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+        _user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+        _user32.GetCursorPos.argtypes = [ctypes.c_void_p]
     except Exception:
         _user32 = None
+
+
+class _POINT(ctypes.Structure):
+    _fields_ = [('x', ctypes.c_long), ('y', ctypes.c_long)]
 
 _GWL_EXSTYLE = -20
 _WS_EX_TRANSPARENT = 0x20
@@ -1565,6 +1571,45 @@ def _apply_pointer_through(ignore):
         style &= ~_WS_EX_TRANSPARENT
     _user32.SetWindowLongPtrW(hwnd, _GWL_EXSTYLE, ctypes.c_void_p(style & 0xFFFFFFFFFFFFFFFF))
     return True, style
+
+
+# 底部任务栏热区高度（与前端 TASKBAR_HOTZONE 对齐）：原生兜底据此强制穿透底部条带
+_TASKBAR_HOTZONE = 48
+_hotzone_forced = False  # 兜底当前是否正把壳强制在穿透态（离开条带时据此撤销）
+
+
+def _hotzone_passthrough_guard():
+    """原生光标兜底：内嵌网页 iframe 的鼠标事件不冒泡到壳页面，前端命中测试在网页覆盖的
+    底部条带收不到移动/按下消息，会停在不穿透态，点不到任务栏。这里高频读光标屏幕坐标，
+    进入底部任务栏条带即强制壳窗穿透；离开条带仅撤销本兜底加的强制位，把穿透状态交回前端。"""
+    time.sleep(2.0)
+    global _hotzone_forced
+    while True:
+        try:
+            time.sleep(0.15)
+            if not _user32:
+                continue
+            hwnd = _find_shell_hwnd()
+            if not hwnd or not _user32.IsWindowVisible(hwnd):
+                if _hotzone_forced:
+                    _hotzone_forced = False
+                continue
+            pt = _POINT()
+            if not _user32.GetCursorPos(ctypes.byref(pt)):
+                continue
+            screen_h = int(_user32.GetSystemMetrics(1))  # SM_CYSCREEN 主屏高
+            if screen_h <= 0:
+                continue
+            in_zone = pt.y >= screen_h - _TASKBAR_HOTZONE
+            if in_zone:
+                if not _hotzone_forced:
+                    _apply_pointer_through(True)
+                    _hotzone_forced = True
+            elif _hotzone_forced:
+                _apply_pointer_through(False)
+                _hotzone_forced = False
+        except Exception:
+            pass
 
 
 def _enum_top_zorder():
@@ -6470,6 +6515,7 @@ if __name__ == '__main__':
         _kill_old_instances()
         threading.Thread(target=_ensure_we_rule, daemon=True).start()
         threading.Thread(target=_overlay_watchdog, daemon=True).start()
+        threading.Thread(target=_hotzone_passthrough_guard, daemon=True).start()
         threading.Thread(target=_refresh_shortcut_icons, daemon=True).start()
         threading.Thread(target=_sync_nexus_dock_icon, daemon=True).start()
         threading.Thread(target=_anim_backfill_covers, daemon=True).start()
