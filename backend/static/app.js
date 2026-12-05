@@ -65,9 +65,11 @@ let softwareCat = 'all';
 let mineTab = 'all';
 let webCat = 'all';
 let wallTab = 'all';
-let openApps = []; 
+let openApps = [];
 let activeAppDockId = null;
 let activeHubId = null;
+// 右键挂起的七星自开面板（modal / 网页 / AI / 备忘录）：隐藏并在右栏留恢复条目，单击恢复、✕ 彻底关闭
+let suspendedPanels = [];
 let pendingHub = null;
 let healthTimer = null;
 
@@ -189,7 +191,8 @@ function lowerShell(){ if(!anyModalOpen() && !$('#webviewPanel').classList.conta
   setTimeout(()=>{ if(window.shellAPI&&window.shellAPI.releaseTop) window.shellAPI.releaseTop(); api('/shell/bottom?restoreFg=1').catch(()=>{}); },60); } }
 function openRename(opts){ renameCtx=opts; const h=$('#renameModal h2'); if(h) h.textContent=opts.title||'修改名称'; if($('#renameInput')) $('#renameInput').value=opts.name||''; openModal('#renameModal'); }
 function openModal(sel){ const el=typeof sel==='string'?$(sel):sel; if(el){ _modalZTop+=1; el.style.zIndex=_modalZTop; if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('openModal '+(el.id||el.className)); el.classList.add('show'); raiseShell(); if(window.__syncDeckState) window.__syncDeckState(); wallDiag('openModal'); } }
-function closeModal(el){ if(!el) return; if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('closeModal '+(el.id||el.className)); el.classList.remove('show'); if(el.id==='appDetailModal'){ const b=$('#detailLaunchBtn'); if(b) b.classList.remove('launch-pulse'); delete kbFocusIdx['detail']; el.querySelectorAll('.kb-focus').forEach(x=>x.classList.remove('kb-focus')); } lowerShell(); if(window.__syncDeckState) window.__syncDeckState();
+function closeModal(el){ if(!el) return; if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('closeModal '+(el.id||el.className)); el.classList.remove('show');
+  if(suspendedPanels.some(p=>p.el===el)){ suspendedPanels=suspendedPanels.filter(p=>p.el!==el); renderRightDock(); } if(el.id==='appDetailModal'){ const b=$('#detailLaunchBtn'); if(b) b.classList.remove('launch-pulse'); delete kbFocusIdx['detail']; el.querySelectorAll('.kb-focus').forEach(x=>x.classList.remove('kb-focus')); } lowerShell(); if(window.__syncDeckState) window.__syncDeckState();
   // 壁纸唤醒错到下一帧：避开浮层关闭重排与原生 Z 序调整挤在同一帧，恢复期主线程不再被一次性占满。
   // 弹窗/详情全部关闭且无面板驻留时复位卡片选中，避免关闭后原卡片残留抬高
   if(!anyModalOpen() && !$('#webviewPanel').classList.contains('show') && !$('#aiPanel').classList.contains('show')){ clearSelection(); }
@@ -3838,6 +3841,75 @@ function toggleHub(id){
   if(activeHubId===id){ closeHubPop(); return; }
   activeHubId=id; renderRightDock(); openHubPop(id);
 }
+// ==================== 面板挂起 / 恢复 / 彻底关闭 ====================
+const PANEL_META = {
+  notesModal:{icon:'📝',title:'备忘录'}, profileModal:{icon:'👤',title:'个人资料'},
+  settingsModal:{icon:'⚙️',title:'设置'}, softwareModal:{icon:'📦',title:'软件中心'},
+  menuModal:{icon:'🌐',title:'推荐网页'}, musicLibModal:{icon:'🎵',title:'音乐库'},
+  officeModal:{icon:'💼',title:'办公区'}, appDetailModal:{icon:'🕹️',title:'应用详情'},
+  fsModal:{icon:'📂',title:'文件浏览'}, webviewPanel:{icon:'🌐',title:'网页'},
+  aiPanel:{icon:'🤖',title:'AI 工作台'}, anchorModal:{icon:'📌',title:'锚点'}
+};
+function panelKindOf(el){
+  if(!el) return 'modal';
+  if(el.id==='webviewPanel') return 'wv';
+  if(el.id==='aiPanel') return 'ai';
+  if(el.id==='notesModal') return 'note';
+  return 'modal';
+}
+function panelTitleOf(el){
+  const meta=PANEL_META[el.id]; if(meta&&meta.title) return meta.title;
+  const t=el.querySelector('h2,.notes-side-title,.wv-title,.ai-title');
+  return (t&&t.textContent||'').trim()||el.id||'面板';
+}
+function panelIconOf(el){ return (PANEL_META[el.id]&&PANEL_META[el.id].icon)||'🗔'; }
+
+function suspendPanel(el){
+  if(!el) return;
+  const kind=panelKindOf(el);
+  const key=el.id||('panel-'+Math.random().toString(36).slice(2));
+  if(suspendedPanels.some(p=>p.key===key)) return;
+  if(kind==='wv'){ hideWebviewBackground(); }
+  else if(kind==='ai'){ closeAiPanel(); }
+  else if(kind==='note'){ suspendNote(); }
+  else { el.classList.remove('show'); }
+  suspendedPanels.push({key,kind,el,title:panelTitleOf(el),icon:panelIconOf(el)});
+  renderRightDock();
+}
+function resumePanel(key){
+  const p=suspendedPanels.find(x=>x.key===key); if(!p) return;
+  if(p.kind==='wv'){
+    resetWebviewPanelPos();
+    const wv=wvList.find(x=>x.id===activeWvId)||wvList[0];
+    if(wv){ activeWvId=wv.id; wvSuspendedAt=0; wvUnloaded=false; const fr=ensureWvFrame(wv); reloadIfBlank(fr,wv.url); showWvFrame(wv.id); if($('#wvAddressInput')) $('#wvAddressInput').value=wv.url; }
+    if($('#webviewPanel')){ $('#webviewPanel').classList.add('show'); raiseShell(); if(window.__syncDeckState) window.__syncDeckState(); }
+    if($('#restoreWidget')) $('#restoreWidget').classList.remove('show');
+    renderWvTabs(); syncOpenAppsHealth();
+  } else if(p.kind==='ai'){ openAiPanel(); }
+  else if(p.kind==='note'){
+    restructureNotesToolbar(); openModal('#notesModal'); renderNotes();
+    if(!activeNoteId&&(DATA.notes||[]).length) activeNoteId=DATA.notes[0].id;
+    if(noteDraft&&noteDraft.id===activeNoteId){
+      if($('#noteName')) $('#noteName').value=noteDraft.name;
+      setNoteContent(noteDraft.content); renderMathIn(getNoteContentEl());
+      anchorNotes={...noteDraft.anchors};
+    } else { fillNoteEditor(); }
+  } else {
+    openModal(p.el);
+  }
+  suspendedPanels=suspendedPanels.filter(x=>x.key!==key);
+  renderRightDock();
+}
+function closePanelForReal(el){
+  if(!el) return;
+  const kind=panelKindOf(el);
+  if(kind==='wv'){ closeWebview(); }
+  else if(kind==='ai'){ closeAiPanel(); }
+  else if(kind==='note'){ noteDraft=null; closeModal(el); }
+  else { cleanupCropInstance(el.id); closeModal(el); }
+  suspendedPanels=suspendedPanels.filter(p=>p.el!==el);
+  renderRightDock();
+}
 function renderRightDock() {
   const dock = $('#sideDockRight'); if (!dock) return; dock.innerHTML = '';
   const hubs=document.createElement('div'); hubs.className='dock-hubs';
@@ -3860,6 +3932,13 @@ function renderRightDock() {
       acts.appendChild(ext);
     }
     on(row, 'click', e => { if (e.target.classList.contains('ad-close') || e.target.closest('.ad-close')) { e.stopPropagation(); removeOpenApp(app.id); return; } activateOpenApp(app.id); });
+    dock.appendChild(row);
+  });
+  // 右键挂起的七星面板：右栏条目单击恢复，✕ 彻底关闭
+  suspendedPanels.forEach(p=>{
+    const row=document.createElement('div'); row.className='app-dock-btn';
+    row.innerHTML=`<span class="ad-icon">${p.icon}</span><span class="ad-label">${escapeHtml(p.title)}</span><span class="ad-actions"></span><span class="ad-close" title="彻底关闭">✕</span>`;
+    on(row,'click',e=>{ if(e.target.closest('.ad-close')){ e.stopPropagation(); closePanelForReal(p.el); return; } resumePanel(p.key); });
     dock.appendChild(row);
   });
 }
@@ -5703,16 +5782,16 @@ function setupClickOutside() {
   const special = new Set(['notesModal', 'anchorModal']);
   $$('.modal').forEach(el => {
     if(!el || special.has(el.id)) return;
-    on(el, 'click', function(e){ if(e.target === this){ cleanupCropInstance(el.id); closeModal(this); } });
+    on(el, 'click', function(e){ if(e.target === this){ closePanelForReal(this); } });
   });
   const notesModal = $('#notesModal');
-  if(notesModal){ on(notesModal, 'click', function(e){ if(e.target === this) suspendNote(); }); }
+  if(notesModal){ on(notesModal, 'click', function(e){ if(e.target === this) closePanelForReal(notesModal); }); }
   const anchorModal = $('#anchorModal');
   if(anchorModal){ on(anchorModal, 'click', function(e){ if(e.target === this) closeAnchorModal(true); }); }
   on(document, 'click', function(e){
     const ai = $('#aiPanel'); if(!ai || !ai.classList.contains('show')) return;
     if(e.target.closest('#aiPanel') || e.target.closest('.topbar') || e.target.closest('.side-dock') || e.target.closest('.side-dock-right') || e.target.closest('.modal.show') || e.target.closest('#webviewPanel')) return;
-    closeAiPanel();
+    closePanelForReal(ai);
   });
   on(document, 'click', function(e){
     if(!activeHubId) return;
@@ -5723,7 +5802,7 @@ function setupClickOutside() {
     const panel = $('#webviewPanel'); if(!panel || !panel.classList.contains('show')) return;
     if(Date.now() - lastOpenWvAt < 350) return;
     if(e.target.closest('#webviewPanel') || e.target.closest('.topbar') || e.target.closest('.side-dock-right') || e.target.closest('.side-dock') || e.target.closest('#restoreWidget') || e.target.closest('.modal.show') || e.target.closest('#messageModal') || e.target.closest('.ai-panel') || e.target.closest('.site-card') || e.target.closest('#searchResults')) return;
-    hideWebviewBackground();
+    closePanelForReal(panel);
   });
   // 主界面点击空白（非控件、无浮层）时取消卡片选中高亮；点卡片/控件本身不清除
   on(document, 'click', function(e){
@@ -5732,6 +5811,13 @@ function setupClickOutside() {
     if($('#aiPanel') && $('#aiPanel').classList.contains('show')) return;
     if(e.target.closest('.card,.side-dock,.side-dock-right,.topbar,.top-actions,.search-bar-wrap,.sun-menu,.ctx-menu,.user-tip,.site-card,.rec-item,.sort-item,.note-item,.dock-btn,.app-dock-btn,.restore-widget,.math-sym-panel,.webview-panel,.ai-panel,.modal.show,.hub-pop,.hub-btn')) return;
     clearSelection();
+  });
+  // 右键：把当前打开的七星面板挂起到右栏（已有专门右键菜单的控件、输入框除外）
+  on(document,'contextmenu',function(e){
+    if(e.target.closest('input,textarea,[contenteditable="true"]')) return;
+    if(e.target.closest('.card,#cardCtxMenu,.wv-tab,.note-item,.office-doc,.office-shot,.office-app,.hub-pop-item,.ctx-menu,#sunMenu,.app-dock-btn,.dock-btn,.site-card,.rec-item,.sort-item,.fs-item')) return;
+    const el=e.target.closest('.modal.show,#webviewPanel,#aiPanel');
+    if(el){ e.preventDefault(); e.stopPropagation(); suspendPanel(el); }
   });
 }
 
@@ -6463,17 +6549,16 @@ document.addEventListener('DOMContentLoaded', () => {
       const mep=$('#mathEditPop'); if(mep && mep.style.display!=='none'){ closeMathEditPop(true); return; }
       const msp=$('#mathSymPanel'); if(msp && msp.style.display!=='none'){ closeMathSymPanel(); return; }
       const tsp=$('#trSelPop'); if(tsp && tsp.style.display!=='none'){ hideTrSel(); return; }
-      if($('#webviewPanel') && $('#webviewPanel').classList.contains('show')){ hideWebviewBackground(); return; }
+      if($('#webviewPanel') && $('#webviewPanel').classList.contains('show')){ closePanelForReal($('#webviewPanel')); return; }
       const hp=$('#hubPop'); if(hp && hp.classList.contains('show')){ closeHubPop(); return; }
-      const ai = $('#aiPanel'); if(ai && ai.classList.contains('show')){ closeAiPanel(); return; }
-      const notes = $('#notesModal'); if(notes && notes.classList.contains('show')){ suspendNote(); return; }
+      const ai = $('#aiPanel'); if(ai && ai.classList.contains('show')){ closePanelForReal(ai); return; }
+      const notes = $('#notesModal'); if(notes && notes.classList.contains('show')){ closePanelForReal(notes); return; }
       const anchor = $('#anchorModal'); if(anchor && anchor.classList.contains('show')){ closeAnchorModal(true); return; }
       const openModalEls = $$('.modal.show');
       if(openModalEls.length){
         // 叠加弹窗时关闭 z-index 最顶层（最后打开）的那个，避免误关底层父弹窗
         const topModal = openModalEls.slice().sort((a,b)=>(parseInt(b.style.zIndex)||0)-(parseInt(a.style.zIndex)||0))[0];
-        cleanupCropInstance(topModal.id);
-        closeModal(topModal); return;
+        closePanelForReal(topModal); return;
       }
       clearSelection();
       return;
