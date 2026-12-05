@@ -2,7 +2,7 @@
 import os
 from PIL import Image, ImageDraw
 
-BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'static', 'ico')
+BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'static', 'ico')
 png = os.path.join(BASE, 'icon.png')
 ico = os.path.join(BASE, 'icon.ico')
 

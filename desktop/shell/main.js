@@ -6,7 +6,8 @@ const net = require('net');
 const fs = require('fs');
 
 const ROOT = path.join(__dirname, '..');
-const BE_DIR = path.join(ROOT, 'pkg-base');
+// 开发态后端源码目录：desktop/backend（打包态后端走 resources/core 内嵌 exe）
+const BE_DIR = path.join(ROOT, 'backend');
 const APP_PY = path.join(BE_DIR, 'app.py');
 let PORT = Number(process.env.SEVEN_STARS_PORT) || 5000;
 let BASE_URL = `http://127.0.0.1:${PORT}/`;

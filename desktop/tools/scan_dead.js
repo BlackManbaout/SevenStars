@@ -1,7 +1,7 @@
 const fs=require("fs");
 const path=require("path");
 const root=path.dirname(__dirname);
-const src=fs.readFileSync(path.join(root,"static","app.js"),"utf8");
+const src=fs.readFileSync(path.join(root,"backend","static","app.js"),"utf8");
 const lines=src.split(/\r?\n/);
 const defs=[];
 lines.forEach((ln,i)=>{

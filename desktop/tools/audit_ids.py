@@ -1,8 +1,8 @@
 import re, os
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-html = open(os.path.join(root, "templates", "index.html"), encoding="utf-8").read()
-js = open(os.path.join(root, "static", "app.js"), encoding="utf-8").read()
+html = open(os.path.join(root, "backend", "templates", "index.html"), encoding="utf-8").read()
+js = open(os.path.join(root, "backend", "static", "app.js"), encoding="utf-8").read()
 
 html_ids = set(re.findall(r'id="([A-Za-z0-9_$-]+)"', html))
 # 前端引用的 #id

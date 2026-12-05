@@ -6,7 +6,7 @@
 <title>七星启动器</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
-<link rel="stylesheet" href="/static/style.css?v=20261203b187">
+<link rel="stylesheet" href="/static/style.css?v=20261205b662">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <script src="/static/katex/katex.min.js"></script>
@@ -21,6 +21,7 @@
 
 <nav class="side-dock" id="sideDock"></nav>
 <nav class="side-dock-right" id="sideDockRight"></nav>
+<nav class="suspend-dock" id="suspendDock"></nav>
 <div class="scroll-tip" id="scrollTip">按 S 下滑 ↓</div>
 <div class="restore-widget" id="restoreWidget" title="恢复挂起的网页"><span class="rw-icon">🌐</span><span class="rw-label">恢复网页</span><span id="restoreCount" style="font-size:10px;position:absolute;top:-5px;right:-5px;background:var(--danger);color:#fff;border-radius:50%;padding:1px 5px;display:none;">0</span></div>
 
@@ -75,7 +76,7 @@
     <div class="wv-grip" id="wvGrip" title="拖动窗口"></div>
     <div class="wv-tabs" id="wvTabs" style="display:flex; gap:6px; overflow-x:auto; flex:1; margin-right:10px; align-items:center;"></div>
     <div class="wv-tools">
-      <span style="font-size:10.5px; color:var(--text-3); margin-right:6px; align-self:center; white-space:nowrap;">挂起后点右侧 🌐 恢复</span>
+      <span style="font-size:10.5px; color:var(--text-3); margin-right:6px; align-self:center; white-space:nowrap;">挂起后点右栏条目恢复</span>
       <button class="btn tiny ghost" id="wvBookmarkBtn" style="color:#fbbf24; border-color:rgba(251,191,36,.3)">⭐ 收藏</button>
       <button class="btn tiny danger" id="wvExternalBtn" style="background:var(--danger);color:#fff;">外部打开 ↗</button>
       <button class="btn tiny ghost" id="wvRefreshBtn">刷新</button>
@@ -89,7 +90,7 @@
     <button class="wv-nav-btn" id="wvCopyUrlBtn" title="复制当前网址">🚉</button>
     <button type="button" class="wv-nav-btn primary" id="wvGoBtn" title="前往（回车）">→</button>
   </div>
-  <div class="wv-body"><iframe id="wvFrame" src="about:blank" allow="autoplay; clipboard-read; clipboard-write; microphone; camera; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>
+  <div class="wv-body"><div class="wv-frame-stage" id="wvFrameStage"></div>
     <div class="wv-drop-overlay" id="wvDropOverlay"></div>
     <div class="wv-drop-hint" id="wvDropHint">松开以在此打开网页链接</div>
   </div>
@@ -102,6 +103,7 @@
     <div class="ai-tools">
       <button class="btn tiny ghost" id="aiReloadBtn">刷新</button>
       <button class="btn tiny ghost" id="aiExternalBtn">新窗口打开</button>
+      <button class="btn tiny ghost" id="aiSuspendBtn">挂起</button>
       <button class="btn tiny ghost" id="aiCloseBtn">关闭</button>
     </div>
   </div>
@@ -413,7 +415,7 @@
           <button class="btn ghost tiny" id="iconHistoryBtn">🕘 历史图标</button>
           <button class="btn ghost tiny" id="iconResetBtn">↩ 恢复默认图标</button>
           <input type="file" id="iconUploadFile" accept="image/png,image/jpeg,image/webp,image/bmp" hidden>
-          <span class="hint" style="margin-left:auto;">候选图片放入 ico/library 目录后可在弹窗中选择</span>
+          <span class="hint" style="margin-left:auto;">候选图片放入 ico/icon/files 目录后可在弹窗中选择</span>
         </div>
       </div>
 
@@ -691,7 +693,8 @@
         <div class="fs-side-title">磁盘</div>
         <ul class="fs-side-list" id="fsDriveList"></ul>
       </div>
-      <div class="fs-main">
+      <div class="fs-main" id="fsMain">
+        <div class="fs-crumbs" id="fsCrumbs"></div>
         <div class="fs-dirs" id="fsDirList"></div>
         <div class="fs-files" id="fsFileList"></div>
       </div>
@@ -998,6 +1001,6 @@
   <button class="btn ghost sun-shell-only" id="shellHideBtn" type="button" style="display:none;">隐藏到桌面（Ctrl+Alt+S）</button>
 </div>
 
-<script src="/static/app.js?v=20261203b187"></script>
+<script src="/static/app.js?v=20261205b666"></script>
 </body>
 </html>

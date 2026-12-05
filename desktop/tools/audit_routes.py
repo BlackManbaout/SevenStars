@@ -1,8 +1,8 @@
 import re, os
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-app_py = open(os.path.join(root, "py", "app.py"), encoding="utf-8").read()
-app_js = open(os.path.join(root, "static", "app.js"), encoding="utf-8").read()
+app_py = open(os.path.join(root, "backend", "app.py"), encoding="utf-8").read()
+app_js = open(os.path.join(root, "backend", "static", "app.js"), encoding="utf-8").read()
 
 # 后端路由: 路径 + methods
 backend = {}

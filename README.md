@@ -8,26 +8,33 @@ Windows 桌面「第二桌面」启动器：Electron 透明 overlay 壳窗 + Fla
 
 ```
 SevenStars/
-├── backend/                      # 【后端权威源码】Flask 应用
-│   ├── app.py                    #   路由 / 数据模型 / 路径解析 / ctypes 层级
-│   ├── diagnostics.py             #   数据与路径体检
-│   ├── 诊断报告.cmd
-│   ├── templates/index.html
-│   └── static/                   #   app.js、style.css、katex/
-├── shell/                        # 【壳权威源码】Electron 主进程（打包进 app.asar）
-│   ├── main.js                   #   窗口 / 托盘 / 全局快捷键 / 后端拉起 / IPC
-│   ├── preload.js
-│   ├── package.json
-│   └── icon.png
-├── py/
-│   └── picker_daemon.py          # 文件选择守护进程源码
-├── tools/                        # 审计 / 体检辅助脚本（不参与运行）
-├── start/启动器(推荐).bat         # 源码态启动入口（自动探测 Python、安装 Flask）
-├── scripts/                      # 打包 / 校验脚本（spec、asar、图标生成、校验）
-├── web/                          # 等效网页版薄服务（Flask 反向代理，共用同一后端）
-├── requirements.txt              # 后端 Python 依赖
-├── LICENSE                       # MIT
-└── THIRD_PARTY_NOTICES.md         # 第三方开源项目与许可清单
+├── desktop/                        # 桌面版：Electron 壳 + Flask 后端 + 打包脚本
+│   ├── backend/                   #   【后端权威源码】Flask 应用
+│   │   ├── app.py                 #   路由 / 数据模型 / 路径解析 / ctypes 层级
+│   │   ├── diagnostics.py          #   数据与路径体检
+│   │   ├── 诊断报告.cmd
+│   │   ├── templates/index.html
+│   │   └── static/               #   app.js、style.css、katex/
+│   ├── shell/                      #   【壳权威源码】Electron 主进程（打包进 app.asar）
+│   │   ├── main.js                #   窗口 / 托盘 / 全局快捷键 / 后端拉起 / IPC
+│   │   ├── preload.js
+│   │   ├── package.json
+│   │   └── icon.png
+│   ├── py/
+│   │   └── picker_daemon.py        # 文件选择守护进程源码
+│   ├── scripts/                    # 打包 / 校验脚本（spec、asar、图标生成、校验）
+│   ├── tools/                      # 审计 / 体检辅助脚本（不参与运行）
+│   ├── start/启动器(推荐).bat       # 源码态启动入口（自动探测 Python、安装 Flask）
+│   └── requirements.txt            # 后端 Python 依赖
+├── web/                            # 网页版：等效浏览器前端（Flask 反向代理薄服务，共用同一后端）
+│   ├── app.py                      # 首页托管 + /api/、/static/、/shell/ 反向代理
+│   ├── templates/index.html        # 与桌面端同源同版的页面
+│   ├── 启动网页版.cmd               # Windows 双击启动脚本
+│   ├── requirements.txt            # 网页版依赖（仅 Flask）
+│   └── README.md
+├── README.md                       # 本说明
+├── LICENSE                         # MIT
+└── THIRD_PARTY_NOTICES.md           # 第三方开源项目与许可清单
 ```
 
 ## 源码态运行
@@ -36,10 +43,10 @@ SevenStars/
 
 ```powershell
 # 安装依赖（Flask + Pillow；其传递依赖随装）
-python -m pip install -r requirements.txt
+python -m pip install -r desktop\requirements.txt
 
 # 直接运行后端源码（模板 / 静态资源相对 app.py 所在目录解析）
-python backend\app.py
+python desktop\backend\app.py
 ```
 
 默认监听 `http://127.0.0.1:5000`，优先用 Microsoft Edge 自动打开（未安装 Edge 时回退系统默认浏览器）。
@@ -47,16 +54,16 @@ python backend\app.py
 ### 2. 壳（Electron，开发态）
 
 ```powershell
-cd shell
+cd desktop\shell
 npm install        # 安装 electron / electron-builder
 npm start          # 等价 electron .
 ```
 
-开发态壳通过环境变量 `SEVEN_STARS_PYTHON` 指定解释器；未指定时按 `python` → `py` → `%LOCALAPPDATA%\Programs\Python\Python3xx` 顺序探测。
+开发态壳通过环境变量 `SEVEN_STARS_PYTHON` 指定解释器；未指定时按 `python` → `py` → `%LOCALAPPDATA%\Programs\Python\Python3xx` 顺序探测，并自动定位 `desktop\backend\app.py`。
 
 ### 3. 一键入口
 
-`start\启动器(推荐).bat`：自动探测 Python、缺 Flask 时自动安装、清理旧 Python 实例、拉起后端并打开浏览器。
+`desktop\start\启动器(推荐).bat`：自动探测 Python、缺 Flask 时自动安装、清理旧 Python 实例、拉起后端并打开浏览器。
 
 ### 4. 网页版（浏览器访问，共用同一后端）
 
@@ -66,13 +73,66 @@ pip install -r requirements.txt
 python app.py      # 默认 http://127.0.0.1:5050
 ```
 
-薄服务只做「页面同源托管 + 接口 / 素材反向代理」，不复制后端业务逻辑；数据与素材全部来自本机正在运行的后端。详见 `web/README.md`。
+薄服务只做「页面同源托管 + 接口 / 素材反向代理」，不复制后端业务逻辑；数据与素材全部来自本机正在运行的后端。详见下文「网页版操作说明」与 `web/README.md`。
+
+## 网页版操作说明
+
+网页版是桌面端的浏览器等效入口：页面与桌面端同源同版，布局与交互一致；真实数据、头像 / 封面 / 壁纸 / 音乐 / 图标等素材全部来自本机正在运行的七星后端，网页版本身只做同源托管与反向代理。
+
+### 启动前提
+
+1. 本机七星后端已启动，监听 `127.0.0.1:5000`（桌面端启动后即在后台运行；也可先按上文「后端（Flask）」单独起后端）。
+2. 已安装 Python 3.10+，并安装网页版依赖：
+
+   ```powershell
+   cd web
+   pip install -r requirements.txt
+   ```
+
+### 启动与访问
+
+- Windows：双击 `web\启动网页版.cmd`；
+- 或命令行：
+
+  ```powershell
+  cd web
+  python app.py
+  ```
+
+  启动后在浏览器访问 <http://127.0.0.1:5050>。
+
+### 可用功能
+
+浏览器内可直接使用，页面与桌面端一致：
+
+- **首屏布局**：壁纸 / 动态视频铺底、顶部毛玻璃栏（品牌、搜索框、本地下拉、图标组、头像昵称）、左侧分类导航、底部横向应用卡片条、右侧悬浮挂件。
+- **应用**：分类过滤、封面卡片、应用启动与网页面板。
+- **备忘录**：笔记列表、编辑器（逐行翻译、重点标注、上标 / 下标 / 分数 / 公式等工具条）。
+- **音乐库**：曲目列表、播放控制、音量 / 倍速、分组 / 循环 / 轮播、收藏与喜爱。
+- **推荐网页 / 书签**：站点列表、内嵌多标签面板（地址栏 / 前往 / 刷新 / 外部打开 / 关闭）。
+- **个人资料 · 设置**：头像、昵称、签名、生日，以及壁纸 / 音乐 / 自启 / 挂件等偏好。
+- 其余面板（软件管理、壁纸、文档、网盘 / VPN、提醒、剪贴板等）沿用桌面端自带逻辑，经同一后端接口与素材代理访问。
+
+### 浏览器环境的降级边界
+
+- **桌面壳专属能力不可用或降级**：全局快捷键、窗口置顶 / 压底 / 拖拽挂起、提权启动、原生文件选择守护、Nexus dock 联动等依赖 Electron 壳的动作，纯浏览器下没有对应能力。
+- **写操作**：页面自带的新增 / 编辑 / 删除等动作走后端接口；其中需要原生对话框、提权或壳守护的个别步骤在浏览器下可能失败，其余以桌面端为准。
+- **站点内嵌**：部分站点通过 `X-Frame-Options / CSP` 禁止被 iframe 嵌入；面板空白或加载失败时，点「外部打开 ↗」在系统默认浏览器中访问。
+- **裁剪库**：头像 / 图标裁剪依赖 cdnjs 上的 cropperjs，需联网；离线不影响首屏浏览。
+- **依赖本机后端**：数据与静态素材均来自本机 `127.0.0.1:5000`，脱离本机后端后无法独立取数；后端未启动时页面返回 502，提示先启动桌面端后端。
+
+### 网页版环境变量（可选）
+
+| 变量      | 说明                         | 默认值                   |
+| --------- | ---------------------------- | ------------------------ |
+| `BACKEND` | 七星后端地址                 | `http://127.0.0.1:5000`  |
+| `PORT`    | 本网页版服务端口             | `5050`                   |
 
 ## 运行时数据目录（首启自动生成，不入库）
 
 > 下列目录与 `data.json` 都属于可写用户数据，已在 `.gitignore` 中排除，仓库内不携带；后端首次启动时自动创建空骨架，整目录可随便携根一起拷贝迁移。
 
-源码态落在源码根目录；打包态落在便携根目录（环境变量 `SEVEN_STARS_ROOT` 可指定），目录不可写时兜底 `%APPDATA%\SevenStars`。
+源码态落在 `desktop/` 目录下；打包态落在便携根目录（环境变量 `SEVEN_STARS_ROOT` 可指定），目录不可写时兜底 `%APPDATA%\SevenStars`。
 
 ```
 APP_ROOT/
@@ -109,13 +169,13 @@ APP_ROOT/
 | 整合包 / 软件清单 | 无独立素材目录 | `data.json` 的 `apps`、`custom_software`、`software_categories`、`folders`；程序指向本机磁盘 / 注册表 |
 | 头像 | `uploads/avatar/`、`uploads/avatar_history/` | `data.json` 的 `profile.avatar`、`asset_history.avatar` |
 | 品牌动画 | `ico/anim/files/`、`ico/anim/cover/`、`ico/anim/history/files/`、`ico/anim/history/cover/` | `data.json` 的 `brand_anim` |
-| 启动器图标 | `ico/icon.png`、`ico/icon.ico`、`ico/icon/files/`、`ico/icon/history/` | `data.json` 图标引用；缺省回退内置 `shell/icon.png` |
+| 启动器图标 | `ico/icon.png`、`ico/icon.ico`、`ico/icon/files/`、`ico/icon/history/` | `data.json` 图标引用；缺省回退内置 `desktop/shell/icon.png` |
 
 首启以上条目均为空骨架；本机软件、头像、动画、封面、音乐、壁纸需在使用者自己的机器上重新添加。
 
 ## 打包流程
 
-> 打包产物输出到 `dist/`；部署时把 `SevenStarsBackend.exe` 与其 `_internal\` 目录、`picker_daemon.exe` 放入运行目录 `resources\core\`，`app.asar` 放入运行目录 `resources\`。
+> 打包产物输出到 `desktop/dist/`；部署时把 `SevenStarsBackend.exe` 与其 `_internal\` 目录、`picker_daemon.exe` 放入运行目录 `resources\core\`，`app.asar` 放入运行目录 `resources\`。
 
 ### 打包方式：脚本 / 配置驱动，不手工改 exe
 
@@ -123,33 +183,33 @@ APP_ROOT/
 
 | 产物 | 打包器 | 配置 / 脚本 | 触发命令 |
 |---|---|---|---|
-| 后端 `SevenStarsBackend.exe` | PyInstaller | `scripts/backend-pkg.spec` | `python -m PyInstaller scripts\backend-pkg.spec` |
-| `picker_daemon.exe` | PyInstaller | `scripts/picker.spec` | `python -m PyInstaller scripts\picker.spec` |
-| 壳 `app.asar` | Node 打包脚本 | `scripts/asar-pack.js` | `node scripts\asar-pack.js` |
-| 壳 `七星启动器.exe`（便携 / 目录） | electron-builder | `shell/package.json` 的 `build` 字段 | `npm run build:dir` / `build:portable` |
+| 后端 `SevenStarsBackend.exe` | PyInstaller | `desktop/scripts/backend-pkg.spec` | `python -m PyInstaller desktop\scripts\backend-pkg.spec` |
+| `picker_daemon.exe` | PyInstaller | `desktop/scripts/picker.spec` | `python -m PyInstaller desktop\scripts\picker.spec` |
+| 壳 `app.asar` | Node 打包脚本 | `desktop/scripts/asar-pack.js` | `node desktop\scripts\asar-pack.js` |
+| 壳 `七星启动器.exe`（便携 / 目录） | electron-builder | `desktop/shell/package.json` 的 `build` 字段 | `npm run build:dir` / `build:portable` |
 
-打包有先后依赖：**先出后端 onedir 与 `picker_daemon.exe`，再打壳**；electron-builder 的 `extraResources` 会把 `dist/SevenStarsBackend` 目录与 `picker_daemon.exe` 自动塞进运行包 `core/`。
+打包有先后依赖：**先出后端 onedir 与 `picker_daemon.exe`，再打壳**；electron-builder 的 `extraResources` 会把 `desktop/dist/SevenStarsBackend` 目录与 `picker_daemon.exe` 自动塞进运行包 `core/`。
 
 ### 后端主包
 
 ```powershell
-python -m PyInstaller scripts\backend-pkg.spec --noconfirm `
-  --distpath dist --workpath build_tmp
+python -m PyInstaller desktop\scripts\backend-pkg.spec --noconfirm `
+  --distpath desktop\dist --workpath desktop\build_tmp
 ```
 
 ### 文件选择守护进程
 
 ```powershell
-python -m PyInstaller scripts\picker.spec --noconfirm `
-  --distpath dist --workpath build_tmp
+python -m PyInstaller desktop\scripts\picker.spec --noconfirm `
+  --distpath desktop\dist --workpath desktop\build_tmp
 ```
 
 ### 壳 app.asar
 
-将 `shell/` 下的 `main.js`、`preload.js`、`package.json`、`icon.png`（排除 `*.bak-*` 备份）打包为 `dist/app.asar`：
+将 `desktop/shell/` 下的 `main.js`、`preload.js`、`package.json`、`icon.png`（排除 `*.bak-*` 备份）打包为 `desktop/dist/app.asar`：
 
 ```powershell
-node scripts\asar-pack.js
+node desktop\scripts\asar-pack.js
 ```
 
 ### 部署前停进程
@@ -191,7 +251,7 @@ node scripts\asar-pack.js
 ## 本地工具 / 数据说明
 
 - 应用卡片、整合包软件清单、Wallpaper Engine 放行规则属于本机功能数据；骨架在新机器上可独立启动，这些条目需按本机软件重新指向。
-- `tools/` 下为数据审计与路由体检脚本，不参与产品运行。
+- `desktop/tools/` 下为数据审计与路由体检脚本，不参与产品运行。
 
 ## 许可
 

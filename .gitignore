@@ -8,6 +8,7 @@ venv/
 # ===== Node / Electron =====
 node_modules/
 dist/
+build/
 build_tmp/
 *.asar
 *.exe
@@ -16,11 +17,11 @@ build_tmp/
 # ===== 运行时可写数据（用户数据 / 素材 / 日志，不入库）=====
 data/
 backup/
-backend/static/uploads/
-backend/static/ico/
-backend/static/music/
+desktop/backend/static/uploads/
+desktop/backend/static/ico/
+desktop/backend/static/music/
 web/data/
-tools/we_incoming/
+desktop/tools/we_incoming/
 *.log
 *.err
 *.bak-*

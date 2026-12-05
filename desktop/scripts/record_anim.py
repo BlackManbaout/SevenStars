@@ -11,13 +11,13 @@
 
 用法（在源码根目录 .venv 或系统 python 下）：
   # 录制主屏 8 秒并入库，素材名「鸣潮绯雪」
-  python scripts/record_anim.py --name 鸣潮绯雪 --seconds 8
+  python desktop/scripts/record_anim.py --name 鸣潮绯雪 --seconds 8
 
   # 不录制，仅把已有视频转码入库（用于录屏文件已手动备好的情况）
-  python scripts/record_anim.py --name 鸣潮绯雪 --input D:/tmp/raw.mkv
+  python desktop/scripts/record_anim.py --name 鸣潮绯雪 --input D:/tmp/raw.mkv
 
   # 指定素材目录 / ffmpeg
-  python scripts/record_anim.py --name 鸣潮绯雪 --anim-dir "E:/七星启动器/static/ico/anim" --ffmpeg "%LOCALAPPDATA%/JianyingPro/Apps/<版本号>/ffmpeg.exe"
+  python desktop/scripts/record_anim.py --name 鸣潮绯雪 --anim-dir "E:/七星启动器/static/ico/anim" --ffmpeg "%LOCALAPPDATA%/JianyingPro/Apps/<版本号>/ffmpeg.exe"
 """
 import argparse
 import os

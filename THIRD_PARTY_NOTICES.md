@@ -7,7 +7,7 @@
 ### 前端
 
 1. **KaTeX 0.16.11** — 网页数学公式（TeX）排版
-   - 引用方式：本地打包于 `backend/static/katex`（`katex.min.js` / `katex.min.css` / 字体）
+   - 引用方式：本地打包于 `desktop/backend/static/katex`（`katex.min.js` / `katex.min.css` / 字体）
    - 许可证：MIT（软件本体）；字体文件 `KaTeX_*` 采用 SIL OFL 1.1
    - 仓库：<https://github.com/KaTeX/KaTeX>
 
@@ -40,9 +40,9 @@
 
 ## 三、自研部分（未借鉴外部开源代码）
 
-- 壳主进程 `shell/main.js` / `shell/preload.js`：窗口、托盘、全局热键、后端拉起、IPC；
-- 后端 `backend/app.py` / `backend/diagnostics.py` / `py/picker_daemon.py`：路由、数据模型、ctypes 窗口层级与鼠标穿透、文件选择守护、备忘录 / 壁纸 / 书签 / 音乐等业务逻辑；
-- 前端 `backend/static/app.js` / `style.css` / `backend/templates/index.html`：界面布局、交互、HTML5 原生拖拽排序；
+- 壳主进程 `desktop/shell/main.js` / `desktop/shell/preload.js`：窗口、托盘、全局热键、后端拉起、IPC；
+- 后端 `desktop/backend/app.py` / `desktop/backend/diagnostics.py` / `desktop/py/picker_daemon.py`：路由、数据模型、ctypes 窗口层级与鼠标穿透、文件选择守护、备忘录 / 壁纸 / 书签 / 音乐等业务逻辑；
+- 前端 `desktop/backend/static/app.js` / `style.css` / `desktop/backend/templates/index.html`：界面布局、交互、HTML5 原生拖拽排序；
 - Python 侧仅使用标准库（urllib、ctypes、tkinter、hashlib、zipfile 等）。
 
 ## 四、第三方在线服务（仅接口 / 站点入口，不计入开源代码复用）
