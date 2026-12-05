@@ -220,6 +220,7 @@ node desktop\scripts\asar-pack.js
 
 - **工具链需在位**：后端打包依赖 PyInstaller 与后端依赖（Flask、Pillow）；壳打包依赖 `node_modules` 中的 electron、electron-builder，以及 7zip / nsis / electron 等本地缓存。首次构建需联网下载，缓存齐全后可离线出包。
 - **打包顺序**：后端 onedir → `picker_daemon.exe` → 壳 asar / exe；壳的 `extraResources` 以前两步产物为输入，顺序颠倒会导致运行包缺后端。
+- **picker 需用完整 Python 打包**：`picker_daemon.exe` 依赖 tkinter 文件选择对话框，必须用自带完整 Tcl/Tk（`_tkinter.pyd`、`tk86t.dll`、`tcl/` 脚本库）的 CPython 解释器打包；精简 / 嵌入式 Python 缺这些组件，打出的守护进程会在启动时报 `No module named 'tkinter'` 并退出。后端不依赖 tkinter，可用任意装好 Flask / Pillow 的解释器。
 - **网络超时不代表脚本失效**：electron-builder 偶发在取发布元数据阶段联网超时；只要本地依赖与缓存已就位，不影响离线出包。
 - **图标在编译期写入**：exe 图标由 PyInstaller spec 的 `icon` 与 electron-builder 的 `win.icon` 在打包时嵌入 PE 资源段；更换图标需重新走打包，不支持运行时回写 exe。
 - **用户数据不打入包**：壁纸、头像、封面、音乐、品牌动画、运行日志均落在便携可写根目录（`.gitignore` 已排除），产物包内只带空骨架。

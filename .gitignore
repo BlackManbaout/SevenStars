@@ -9,7 +9,7 @@ venv/
 node_modules/
 dist/
 build/
-build_tmp/
+build_tmp*/
 *.asar
 *.exe
 *.app
