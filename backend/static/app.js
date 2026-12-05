@@ -1888,6 +1888,25 @@ function normalizeWvInput(input){
   return '';
 }
 
+// 关闭指定标签：移除其独立 iframe；若关的是当前页，切到剩余第一个；无剩余则整体关闭
+function closeWvTab(wv) {
+  if (!wv) return;
+  if (wv.appId) removeOpenApp(wv.appId);
+  detachWvFrame(wv);
+  wvList = wvList.filter(x => x.id !== wv.id);
+  if (activeWvId === wv.id) {
+    if (wvList.length) {
+      activeWvId = wvList[0].id;
+      const w0 = wvList[0];
+      const f0 = ensureWvFrame(w0);
+      reloadIfBlank(f0, w0.url);
+      showWvFrame(w0.id);
+      if ($('#wvAddressInput')) $('#wvAddressInput').value = w0.url;
+    } else { closeWebview(); return; }
+  }
+  renderWvTabs(); updateRestoreWidget();
+}
+
 function renderWvTabs() {
   const tabs = $('#wvTabs');
   if (!tabs) return;
@@ -1897,6 +1916,8 @@ function renderWvTabs() {
     btn.className = 'btn tiny ' + (wv.id === activeWvId ? 'primary' : 'ghost');
     btn.textContent = wv.title || '新标签页';
     btn.style.maxWidth = '140px'; btn.style.overflow = 'hidden'; btn.style.textOverflow = 'ellipsis'; btn.style.whiteSpace = 'nowrap';
+    btn.title = '左键切换 · 右键关闭此页';
+    // 左键单击：选中该页（切换显隐，不重载）
     on(btn, 'click', (e) => {
       e.stopPropagation();
       activeWvId = wv.id;
@@ -1907,29 +1928,11 @@ function renderWvTabs() {
       if ($('#wvAddressInput')) $('#wvAddressInput').value = wv.url;
       renderWvTabs();
     });
-    const closeBtn = document.createElement('span');
-    closeBtn.textContent = ' ✕';
-    closeBtn.style.marginLeft = '6px'; closeBtn.style.opacity = '0.6';
-    closeBtn.onmouseenter = () => closeBtn.style.opacity = '1';
-    closeBtn.onmouseleave = () => closeBtn.style.opacity = '0.6';
-    closeBtn.onclick = (e) => {
-      e.stopPropagation();
-      if (wv.appId) removeOpenApp(wv.appId);
-      detachWvFrame(wv);
-      wvList = wvList.filter(x => x.id !== wv.id);
-      if (activeWvId === wv.id) {
-        if (wvList.length) {
-          activeWvId = wvList[0].id;
-          const w0 = wvList[0];
-          const f0 = ensureWvFrame(w0);
-          reloadIfBlank(f0, w0.url);
-          showWvFrame(w0.id);
-          if ($('#wvAddressInput')) $('#wvAddressInput').value = w0.url;
-        } else { closeWebview(); return; }
-      }
-      renderWvTabs(); updateRestoreWidget();
-    };
-    btn.appendChild(closeBtn);
+    // 右键：关闭该页
+    on(btn, 'contextmenu', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      closeWvTab(wv);
+    });
     tabs.appendChild(btn);
   });
 }
@@ -1984,6 +1987,16 @@ function wvNavigateFromAddress(){
   if(url){ openWebview(url, url); }
   else { const searchUrl = 'https://cn.bing.com/search?q=' + encodeURIComponent(raw); openWebview(searchUrl, '必应搜索: ' + raw); }
   soundClick();
+}
+// 退到后台保活：仅隐藏面板、压回底层，保留标签与各自 iframe（表单/滚动/播放状态不丢）；
+// 不记挂起时间、不进入超时回收，下次从恢复球/标签回来仍是原页面。
+function hideWebviewBackground() {
+  if($('#webviewPanel')) $('#webviewPanel').classList.remove('show');
+  resetWebviewPanelPos();
+  lowerShell(); if(window.__syncDeckState) window.__syncDeckState();
+  if($('#restoreWidget')) $('#restoreWidget').classList.add('show');
+  wvSuspendedAt = 0; wvUnloaded = false; // 不记挂起时间，避免 reclaimIdleMemory 把 iframe 回收成 about:blank
+  updateRestoreWidget(); syncOpenAppsHealth(); soundClick();
 }
 function suspendWebview() {
   if($('#webviewPanel')) $('#webviewPanel').classList.remove('show');
@@ -5661,7 +5674,7 @@ function setupClickOutside() {
     const panel = $('#webviewPanel'); if(!panel || !panel.classList.contains('show')) return;
     if(Date.now() - lastOpenWvAt < 350) return;
     if(e.target.closest('#webviewPanel') || e.target.closest('.topbar') || e.target.closest('.side-dock-right') || e.target.closest('.side-dock') || e.target.closest('#restoreWidget') || e.target.closest('.modal.show') || e.target.closest('#messageModal') || e.target.closest('.ai-panel') || e.target.closest('.site-card') || e.target.closest('#searchResults')) return;
-    suspendWebview();
+    hideWebviewBackground();
   });
   // 主界面点击空白（非控件、无浮层）时取消卡片选中高亮；点卡片/控件本身不清除
   on(document, 'click', function(e){
@@ -6375,7 +6388,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const mep=$('#mathEditPop'); if(mep && mep.style.display!=='none'){ closeMathEditPop(true); return; }
       const msp=$('#mathSymPanel'); if(msp && msp.style.display!=='none'){ closeMathSymPanel(); return; }
       const tsp=$('#trSelPop'); if(tsp && tsp.style.display!=='none'){ hideTrSel(); return; }
-      if($('#webviewPanel') && $('#webviewPanel').classList.contains('show')){ suspendWebview(); return; }
+      if($('#webviewPanel') && $('#webviewPanel').classList.contains('show')){ hideWebviewBackground(); return; }
       const hp=$('#hubPop'); if(hp && hp.classList.contains('show')){ closeHubPop(); return; }
       const ai = $('#aiPanel'); if(ai && ai.classList.contains('show')){ closeAiPanel(); return; }
       const notes = $('#notesModal'); if(notes && notes.classList.contains('show')){ suspendNote(); return; }
