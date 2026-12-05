@@ -328,7 +328,7 @@ body.sun-active .brand-sub { font-size:11.5px; letter-spacing:.18em; }
 .modal-box { width:min(460px,100%); background:var(--modal); border:1px solid var(--border); border-radius:var(--r-xl); padding:var(--sp-6); box-shadow:inset 0 0 0 1px var(--border),var(--shadow-3); animation:pop .5s cubic-bezier(.2,.8,.3,1); max-height:86vh; overflow-y:auto; }
 .modal-box.wide { width:min(760px,100%); }
 @keyframes pop { from { transform:translateY(8px); opacity:0; } }
-.modal-box h2 { margin:0 0 var(--sp-4); font-size:16px; font-weight:600; line-height:1.35; letter-spacing:-.01em; }
+.modal-box h2 { margin:0 0 var(--sp-4); font-size:16px; font-weight:600; line-height:1.35; letter-spacing:-.01em; cursor:grab; user-select:none; padding:6px 2px; margin-top:-6px; }
 .modal-box label { display:block; font-size:13px; line-height:1.5; color:var(--text-2); margin-bottom:var(--sp-3); }
 .cover-row { margin-bottom:14px; }
 .cover-row > label { margin-bottom:0; }
@@ -535,8 +535,8 @@ body.sun-active .brand-sub { font-size:11.5px; letter-spacing:.18em; }
 .bm-item.open { background:var(--accent-tint); border-color:var(--accent-border); }
 
 /* 菜单主标签（推荐网页 / 我的网页） */
-.menu-main-tabs { margin-bottom:16px; gap:12px; }
-.menu-main-tabs .menu-main-tab { padding:var(--sp-3) var(--sp-8); font-size:14px; font-weight:600; border-radius:var(--r-md); }
+.menu-main-tabs { margin-bottom:16px; gap:12px; cursor:grab; user-select:none; }
+.menu-main-tabs .menu-main-tab { padding:var(--sp-3) var(--sp-8); font-size:14px; font-weight:600; border-radius:var(--r-md); cursor:pointer; }
 .menu-panel { min-width:0; }
 #mineWebArea .menu-bm-head { margin:0 0 10px; }
 
@@ -881,6 +881,9 @@ body.sun-active .brand-sub { font-size:11.5px; letter-spacing:.18em; }
 .icon-rename:hover,
 .fs-rename:hover,
 .hist-rename:hover { color:var(--text-1); background:var(--surface-2); }
+.icon-switch-box.over,
+.avatar-row.over,
+#tab-wallpaper.over { outline:2px dashed var(--accent); outline-offset:-6px; border-radius:var(--r-md); background:var(--accent-soft); }
 .fs-check { position:absolute; top:4px; right:4px; width:18px; height:18px; border-radius:50%; background:var(--accent); color:var(--text-1); font-size:11px; display:none; align-items:center; justify-content:center; }
 .fs-file.selected .fs-check { display:flex; }
 .fs-foot { display:flex; align-items:center; gap:10px; margin-top:12px; }

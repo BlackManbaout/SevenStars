@@ -5373,6 +5373,23 @@ async function uploadWallpaperFile(file, groupId, opts){
   return true;
 }
 // 拖拽条目递归收集：拖入文件夹时 DataTransfer.files 为空，需经 webkitGetAsEntry 遍历子目录取文件
+// 通用素材拖放区：外部文件拖入指定元素后回调文件列表，带高亮反馈；幂等，重复绑定不会叠加
+function bindAssetDrop(el, onFiles){
+  if(!el || el.dataset.dropBound) return;
+  el.dataset.dropBound='1';
+  ['dragover','dragenter'].forEach(ev=>on(el,ev,e=>{
+    e.preventDefault();
+    if(e.dataTransfer) e.dataTransfer.dropEffect='copy';
+    el.classList.add('over');
+  }));
+  on(el,'dragleave',e=>{ if(!el.contains(e.relatedTarget)) el.classList.remove('over'); });
+  on(el,'drop',e=>{
+    e.preventDefault(); e.stopPropagation(); el.classList.remove('over');
+    const fs=e.dataTransfer && e.dataTransfer.files;
+    if(fs && fs.length) onFiles(fs);
+  });
+}
+
 function collectDropFiles(dt){
   return new Promise(resolve=>{
     if(!dt){ resolve([]); return; }
@@ -5649,6 +5666,38 @@ function cleanupCropInstance(modalId){
     else if(modalId==='animCropModal' && animCropper){ animCropper.destroy(); animCropper=null; }
   }catch(_){}
 }
+// 弹窗标题栏拖动：按住标题整体移动；5px 阈值内不拦截点击；位移用 transform，允许部分拖出屏幕
+let _modalDrag=null;
+function bindModalHeadDrag(modal){
+  const box=modal.querySelector('.modal-box'); if(!box||box.dataset.dragBound) return;
+  const head=box.querySelector('h2') || box.querySelector('.notes-side-title') || box.querySelector('.menu-main-tabs'); if(!head) return;
+  box.dataset.dragBound='1'; head.style.cursor='grab'; head.style.userSelect='none';
+  head.addEventListener('mousedown',e=>{
+    if(e.button!==0) return;
+    const m=/translate\(\s*(-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(box.style.transform||'');
+    const dx=m?+m[1]:0, dy=m?+m[2]:0;
+    const r=box.getBoundingClientRect();
+    _modalDrag={box,head,sx:e.clientX,sy:e.clientY,dx,dy,started:false,
+      baseLeft:r.left-dx, baseTop:r.top-dy, w:r.width, h:r.height};
+    e.preventDefault();
+  });
+}
+document.addEventListener('mousemove',e=>{
+  const d=_modalDrag; if(!d) return;
+  if(e.buttons===0){ _modalDrag=null; d.head.style.cursor='grab'; return; }
+  if(!d.started){
+    if(Math.abs(e.clientX-d.sx)<5&&Math.abs(e.clientY-d.sy)<5) return;
+    d.started=true; d.head.style.cursor='grabbing';
+  }
+  const nx=d.dx+(e.clientX-d.sx), ny=d.dy+(e.clientY-d.sy);
+  const grabX=16, grabTop=38, grabBottom=16;
+  const minX=grabX-d.baseLeft, maxX=window.innerWidth-grabX-d.baseLeft-d.w;
+  const minY=grabTop-d.baseTop, maxY=window.innerHeight-grabBottom-d.baseTop-d.h;
+  const cx=Math.min(Math.max(nx,minX),maxX), cy=Math.min(Math.max(ny,minY),maxY);
+  d.box.style.transform=`translate(${Math.round(cx)}px,${Math.round(cy)}px)`;
+});
+document.addEventListener('mouseup',()=>{ if(_modalDrag){ _modalDrag.head.style.cursor='grab'; _modalDrag=null; } });
+
 function setupClickOutside() {
   // notes / anchor 有各自的挂起与关闭入口，不走通用遮罩关闭；其余弹窗（含文件选择弹窗）点遮罩空白处即关闭
   const special = new Set(['notesModal', 'anchorModal']);
@@ -5714,6 +5763,32 @@ function reclaimIdleMemory(){
 document.addEventListener('DOMContentLoaded', () => {
   ensureDomForNewFeatures();
   initAudio(); initMusicPlayer(); initWallSound(); initAnimToggle(); initSunFeature(); initShellFeature(); bindSoftwareCatTabs(); setupClickOutside(); startReminderPoll();
+  // 各弹窗标题栏可整体拖动（备忘录侧栏标题、菜单标签行同样生效）
+  $$('.modal').forEach(bindModalHeadDrag);
+
+  // 设置面板素材区整页拖拽：外部文件直接落到对应素材类型；落点取整张卡片/整行，而非仅预览小圆
+  const _zone=(sel,wrap)=>{ const el=$(sel); return el ? (el.closest(wrap)||el) : null; };
+  bindAssetDrop(_zone('#iconSwitchPreview','.icon-switch-box'), files => {
+    const f=[...files].find(x=>/\.(png|jpe?g|gif|webp|bmp)$/i.test(x.name)||(x.type||'').startsWith('image/'));
+    if(!f){ showMessage('提示','请拖入图片文件'); return; }
+    const rd=new FileReader(); rd.onload=()=>openIconCropSrc(rd.result); rd.readAsDataURL(f);
+  });
+  bindAssetDrop(_zone('#animSwitchPreview','.icon-switch-box'), async files => {
+    const f=[...files].find(x=>/\.(mp4|webm|gif)$/i.test(x.name)||(x.type||'').startsWith('video/'));
+    if(!f){ showMessage('提示','请拖入 mp4 / webm / gif 动画'); return; }
+    const fd=new FormData(); fd.append('file',f);
+    const r=await api('/api/anim-icon/upload',{method:'POST',body:fd});
+    if(r&&r.ok&&r.item){ openAnimCrop(r.item); } else showMessage('失败',(r&&r.message)||'上传动画失败');
+  });
+  bindAssetDrop(_zone('#profileAvatarPreview','.avatar-row'), async files => {
+    const f=[...files].find(x=>/\.(png|jpe?g|gif|webp|bmp)$/i.test(x.name)||(x.type||'').startsWith('image/'));
+    if(!f){ showMessage('提示','请拖入图片文件'); return; }
+    const url=await uploadFile(f,'avatar');
+    if(!url) return;
+    await api('/api/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({avatar:url})});
+    await refresh(); showMessage('成功','头像已更新');
+  });
+  bindAssetDrop($('#tab-wallpaper'), files => handleWallUploadFiles(files,''));
   healthTimer=setInterval(syncOpenAppsHealth, 8000);
   setInterval(reclaimIdleMemory, 60*1000);
 
