@@ -277,9 +277,13 @@ function createDesktopShortcut() {
 function createWindow() {
   const disp = screen.getPrimaryDisplay();
   const wa = disp.workArea, bd = disp.bounds;
-  // 自动隐藏任务栏场景下 Windows 不一定把任务栏高度计入 workArea；以物理全屏高度为准，
-  // 底部只留一条很薄的任务栏呼出/点击热区，避免整行应用卡片被抬得过高。
-  const SHELL_BOTTOM_SAFE = 3;
+  // 任务栏分两种形态：
+  //   常驻：Windows 把任务栏高度计入 workArea，wa.height 明显小于 bd.height，窗底无需额外留缝；
+  //   自动隐藏：wa.height 与 bd.height 基本相等，隐藏任务栏沿屏幕最底边缘保留一条呼出热区。
+  // 自动隐藏场景下把底部物理缝加大到热区可触达的宽度，避免铺满全屏的壳窗底边压住这条窄条、
+  // 鼠标划到底也呼不出任务栏；常驻场景维持 3px 薄缝，不把应用卡片整行抬高。
+  const autoHideTaskbar = wa ? wa.height >= bd.height - 1 : true;
+  const SHELL_BOTTOM_SAFE = autoHideTaskbar ? 12 : 3;
   const baseHeight = Math.min(wa ? wa.height : bd.height, bd.height);
   const shellHeight = Math.max(baseHeight - SHELL_BOTTOM_SAFE, 400);
   win = new BrowserWindow({

@@ -1791,13 +1791,35 @@ def _overlay_watchdog():
             if not hwnd or not _user32.IsWindowVisible(hwnd):
                 continue
             style = int(_user32.GetWindowLongPtrW(hwnd, _GWL_EXSTYLE) or 0)
+
+            # 前台归属判定：壳自身（同 PID，含拉起的独立网页子窗）、桌面层(Progman/WorkerW/DefView)
+            # 都不算外部应用；其余为普通外部窗口。
+            fg = _user32.GetForegroundWindow()
+            fg_pid = ctypes.c_ulong(0)
+            if fg:
+                _user32.GetWindowThreadProcessId(fg, ctypes.byref(fg_pid))
+            fg_is_shell = (fg == hwnd) or bool(_SHELL_PID and fg_pid.value == _SHELL_PID)
+            fg_cls = ''
+            if fg:
+                _buf = ctypes.create_unicode_buffer(64)
+                _user32.GetClassNameW(fg, _buf, 64)
+                fg_cls = _buf.value
+            fg_is_desktop = (not fg) or fg_cls in ('Progman', 'WorkerW', 'SHELLDLL_DefView')
+
+            # 外部普通应用被切到前台时：即便网页面板/弹窗仍驻留（panelHeld），也解除壳的 TOPMOST
+            # 并锚回桌面之上、普通应用之下，避免置顶壳一直盖住外部窗口；点回壳再由 top 链路抬回。
+            # 刚唤起 1.5s 内豁免，避开唤起瞬间前台竞争；不归还前台焦点，不打断用户正在操作的外部窗。
+            if not fg_is_shell and not fg_is_desktop:
+                if (style & _WS_EX_TOPMOST) and time.time() - _LAST_ACTIVATE_TS >= 1.5:
+                    _apply_bottom(restore_fg=False)
+                continue
+
             if style & _WS_EX_TOPMOST:
                 continue
             if style & _WS_EX_NOACTIVATE:
                 continue
             if time.time() - _LAST_ACTIVATE_TS < 1.5:
                 continue
-            fg = _user32.GetForegroundWindow()
             if fg == hwnd:
                 continue
             _ensure_overlay_exstyle(hwnd)
