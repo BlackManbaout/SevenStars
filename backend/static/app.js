@@ -3877,7 +3877,8 @@ function suspendPanel(el){
   renderRightDock();
 }
 function resumePanel(key){
-  const p=suspendedPanels.find(x=>x.key===key); if(!p) return;
+  const p=suspendedPanels.find(x=>x.key===key);
+  if(!p) return;
   if(p.kind==='wv'){
     resetWebviewPanelPos();
     const wv=wvList.find(x=>x.id===activeWvId)||wvList[0];
@@ -3931,14 +3932,14 @@ function renderRightDock() {
       on(ext, 'click', e => { e.stopPropagation(); if (app.url) { _releaseTopForExternal(); window.open(app.url, '_blank'); } });
       acts.appendChild(ext);
     }
-    on(row, 'click', e => { if (e.target.classList.contains('ad-close') || e.target.closest('.ad-close')) { e.stopPropagation(); removeOpenApp(app.id); return; } activateOpenApp(app.id); });
+    on(row, 'click', e => { if (e.target.classList.contains('ad-close') || e.target.closest('.ad-close')) { e.stopPropagation(); removeOpenApp(app.id); return; } e.stopPropagation(); activateOpenApp(app.id); });
     dock.appendChild(row);
   });
   // 右键挂起的七星面板：右栏条目单击恢复，✕ 彻底关闭
   suspendedPanels.forEach(p=>{
     const row=document.createElement('div'); row.className='app-dock-btn';
     row.innerHTML=`<span class="ad-icon">${p.icon}</span><span class="ad-label">${escapeHtml(p.title)}</span><span class="ad-actions"></span><span class="ad-close" title="彻底关闭">✕</span>`;
-    on(row,'click',e=>{ if(e.target.closest('.ad-close')){ e.stopPropagation(); closePanelForReal(p.el); return; } resumePanel(p.key); });
+    on(row,'click',e=>{ if(e.target.closest('.ad-close')){ e.stopPropagation(); closePanelForReal(p.el); return; } e.stopPropagation(); resumePanel(p.key); });
     dock.appendChild(row);
   });
 }
@@ -6866,7 +6867,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const wv = wvList.find(x => x.id === activeWvId);
     if (wv) { const fr = ensureWvFrame(wv); if (fr) fr.src = embedUrl(wv.url); }
   });
-  on($('#wvSuspendBtn'), 'click', suspendWebview);
+  on($('#wvSuspendBtn'), 'click', ()=>suspendPanel($('#webviewPanel')));
   on($('#wvCloseBtn'), 'click', closeWebview);
 
   // 拖拽外部网页链接到内嵌面板：监听挂到 document，并用常驻覆盖层盖住跨域 iframe 接住事件
@@ -7044,6 +7045,7 @@ document.addEventListener('DOMContentLoaded', () => {
   on($('#aiReloadBtn'), 'click', () => { if(aiCurrent){ const s=aiSiteList().find(x=>x.id===aiCurrent); if(s && $('#aiFrame')) $('#aiFrame').src=s.url; } });
   on($('#aiExternalBtn'), 'click', () => { if(aiCurrent){ const s=aiSiteList().find(x=>x.id===aiCurrent); if(s){ _releaseTopForExternal(); window.open(s.url,'_blank'); } } });
   on($('#aiCloseBtn'), 'click', closeAiPanel);
+  if($('#aiSuspendBtn')) on($('#aiSuspendBtn'), 'click', ()=>suspendPanel($('#aiPanel')));
 
   $$('[data-close]').forEach(b => on(b, 'click', () => { const m = b.closest('.modal'); if(m) closeModal(m); }));
 
