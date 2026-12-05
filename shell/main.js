@@ -48,8 +48,7 @@ if (process.platform === 'win32') {
   app.commandLine.appendSwitch('disable-renderer-backgrounding');
 }
 
-let backend = null;          // 仅当由本壳拉起时记录，退出才回收
-let backendStartedByShell = false;
+let backend = null;          // 仅当由本壳拉起时记录句柄，退出时回收
 let loadRetryCount = 0;     // 页面加载失败重试计数（后端未就绪导致连接被拒时自动重载）
 let unhealthyStreak = 0;    // 后端连续不健康次数，达到阈值再重启，避免误杀半挂实例
 let win = null;
@@ -132,11 +131,14 @@ async function pickBackendPort(preferred) {
 // 结束残留后端实例：上一壳遗留的孤儿、半挂进程、PID/环境错乱的旧实例。
 // 打包态按映像名杀 SevenStarsBackend.exe（/T 连子进程）；开发态按命令行匹配跑 app.py 的 python。
 // 壳自身是 Electron/启动器映像，不在匹配范围内，不会误杀。
+function backendKillCommand() {
+  return app.isPackaged
+    ? "Get-CimInstance Win32_Process -Filter \"Name='SevenStarsBackend.exe'\" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
+    : "Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq 'python.exe' -or $_.Name -eq 'py.exe') -and $_.CommandLine -like '*app.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }";
+}
 function killOldBackends() {
   return new Promise(resolve => {
-    const ps = app.isPackaged
-      ? "Get-CimInstance Win32_Process -Filter \"Name='SevenStarsBackend.exe'\" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
-      : "Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq 'python.exe' -or $_.Name -eq 'py.exe') -and $_.CommandLine -like '*app.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }";
+    const ps = backendKillCommand();
     let done = false;
     const finish = () => { if (!done) { done = true; resolve(); } };
     try {
@@ -233,7 +235,6 @@ function spawnBackend() {
            SEVEN_STARS_PORT: String(PORT),
            SEVEN_STARS_SHELL_PID: String(process.pid) }
   });
-  backendStartedByShell = true;
   backend.on('error', err => shellDiag('[shell] backend spawn failed: ' + (err && err.message)));
   backend.on('exit', code => { shellDiag('[shell] backend exited: ' + code); });
 }
@@ -241,7 +242,7 @@ function spawnBackend() {
 async function startBackendIfNeeded() {
   // 已有健康后端（热实例）直接复用，避免冷重启拉长启动灰屏过渡期；
   // 仅在后端缺失 / 半挂 / 孤儿时才清场：结束残留、等端口释放后由本壳拉起全新实例。
-  if (await backendHealthy()) { backendStartedByShell = false; return; }
+  if (await backendHealthy()) { return; }
   await killOldBackends();
   await waitPortReleased();
   // 默认端口仍被外部进程占用时，顺延到空闲端口，避免后端 bind 不上、健康检查死循环
@@ -541,7 +542,7 @@ function buildTray() {
     { label: '⚙️ 设置面板', click: () => { if (win) { raiseNow(); try { win.webContents.send('shell:open-settings'); } catch (e) {} } } },
     { label: '📂 打开数据目录', click: () => { shell.openPath(portableRoot()); } },
     { type: 'separator' },
-    { label: '退出七星启动器', click: () => { app.exit(0); } }
+    { label: '退出七星启动器', click: () => { reapBackend(); app.exit(0); } }
   ]);
   tray.setContextMenu(menu);
   tray.on('click', toggleWindow);
@@ -551,7 +552,7 @@ function buildTray() {
 ipcMain.on('shell:hide', () => { if (win) win.hide(); });
 ipcMain.on('shell:show', () => { if (win) raiseNow(); });
 ipcMain.on('shell:toggle', toggleWindow);
-ipcMain.on('shell:quit', (e) => { shellDiag('shell:quit IPC -> app.exit'); app.exit(0); });
+ipcMain.on('shell:quit', (e) => { shellDiag('shell:quit IPC -> reap + app.exit'); reapBackend(); app.exit(0); });
 ipcMain.on('shell:set-icon', () => { applyWindowIcon(); });
 
 // ---------- IPC：外部网页子窗口自绘标题栏控制 ----------
@@ -724,10 +725,20 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-app.on('before-quit', () => {
-  shellDiag('before-quit event');
-  if (backend && backendStartedByShell) {
+// 回收后端：先按子进程句柄关闭本壳拉起的后端；句柄可能已失效或后端是启动时复用的健康实例，
+// 再按映像名兜底终结残留/半挂后端本体，避免下次启动被复用而触发误杀重启。
+function reapBackend() {
+  shellDiag('reap backend');
+  if (backend) {
     try { backend.kill(); } catch (e) { /* ignore */ }
     backend = null;
   }
+  try {
+    spawn('powershell', ['-NoProfile', '-Command', backendKillCommand()], { windowsHide: true, stdio: 'ignore' });
+  } catch (e) { /* ignore */ }
+}
+
+app.on('before-quit', () => {
+  shellDiag('before-quit event -> reap backend');
+  reapBackend();
 });
