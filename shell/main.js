@@ -401,20 +401,20 @@ function createWindow() {
   win.on('hide', () => { try { win.webContents.send('shell:hidden'); } catch (e) {} });
   win.on('show', () => { try { win.webContents.send('shell:shown'); } catch (e) {} bottomMostSoon(); });
   // 失焦后恢复置底 + 不激活位：仅在用户主动点壳控件的短暂窗口内允许获键盘焦点。
-  // 浮层/面板打开期间（panelHeld）不压底；blur 加防抖：瞬时失焦先延后 180ms，
-  // 期间重新聚焦即取消，避免面板抬起/点击切换的一闪失焦把窗口压回、置回不可激活位丢键盘。
+  // 面板驻留(panelHeld)时也允许失焦让位：用户切到外部软件后，壳压回底层，左栏/顶栏/条目
+  // 按钮不再浮在别的窗口之上；重新聚焦回壳由 focus 回调重新置顶。blur 防抖 180ms 保留：
+  // 面板内一闪失焦先延后，期间重新聚焦即取消，避免抬起/切换的失焦把窗口压回、置回不可激活位丢键盘。
   const scheduleBottom = () => {
-    if (panelHeld) return;
     if (bottomTimer) clearTimeout(bottomTimer);
     bottomTimer = setTimeout(() => { bottomTimer = null; backendPost('shell/bottom'); }, 180);
   };
   win.on('blur', scheduleBottom);
-  // 获焦后 50ms 回压底层（对齐 DeskX focus/blur rePin）：点控件短暂获键盘焦点的窗口期内，
-  // 不让壳停在普通层前部盖住下层 WE/Dock；压底用 NOACTIVATE flags，不踢键盘焦点。
-  // 面板/浮层驻留期间（panelHeld）与唤起后 1.5s 内豁免。
+  // 获焦后回置顶（面板驻留）或 50ms 回压底层（普通态）：点控件短暂获键盘焦点的窗口期内，
+  // 不让壳停在普通层前部盖住下层 WE/Dock。面板驻留期间重新聚焦回壳即重新 TOPMOST；普通态压底用
+  // NOACTIVATE flags，不踢键盘焦点。唤起后 1.5s 内仍由 bottomMost 内的 raiseAt 门控豁免。
   win.on('focus', () => {
     if (bottomTimer) { clearTimeout(bottomTimer); bottomTimer = null; }
-    if (panelHeld) return;
+    if (panelHeld) { raiseAt = Date.now(); backendPost('shell/top'); return; }
     setTimeout(() => { if (!panelHeld) bottomMost(); }, 50);
   });
   win.on('close', () => { shellDiag('window close event'); });

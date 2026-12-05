@@ -181,24 +181,34 @@ function uuidv4() { return 'id-' + Math.random().toString(36).substr(2, 9); }
 
 // ==================== 基础 API 与 工具 ====================
 async function api(path,opts={}){ 
-    try{ const r=await fetch(path,opts); return await r.json(); } 
-    catch(e){ console.error('API',path,e); return {ok:false,message:'网络请求失败'}; } 
+    try{ const r=await fetch(path,opts); if(!r.ok) return {ok:false,message:'HTTP '+r.status}; return await r.json(); } 
+    catch(e){ console.error('API',path,e); return {ok:false,message:'网络请求失败',err:String(e&&e.message||e)}; } 
 }
 function escapeHtml(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 // 弹窗/面板打开时把壳窗口临时抬到最前（不激活），关闭且无其他浮层时回到底层
-function raiseShell(){ if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('raiseShell /shell/top'); if(window.shellAPI&&window.shellAPI.holdTop) window.shellAPI.holdTop(); api('/shell/top').then(r=>{ if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('top resp='+(r&&r.ok)); }).catch(e=>{ if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('top err='+(e&&e.message)); }); }
-function lowerShell(){ if(!anyModalOpen() && !$('#webviewPanel').classList.contains('show') && !$('#aiPanel').classList.contains('show')){ if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('lowerShell /shell/bottom restoreFg=1'); // 压底与归还焦点错到退出动画启动后的下一帧，避免和面板关闭重排、原生 Z 序调整挤在同一帧造成卡顿
+function raiseShell(){ if(window.shellAPI&&window.shellAPI.holdTop) window.shellAPI.holdTop(); api('/shell/top').catch(()=>{}); }
+function lowerShell(){ if(!anyModalOpen() && !$('#webviewPanel').classList.contains('show') && !$('#aiPanel').classList.contains('show')){ // 压底与归还焦点错到退出动画启动后的下一帧，避免和面板关闭重排、原生 Z 序调整挤在同一帧造成卡顿
   setTimeout(()=>{ if(window.shellAPI&&window.shellAPI.releaseTop) window.shellAPI.releaseTop(); api('/shell/bottom?restoreFg=1').catch(()=>{}); },60); } }
 function openRename(opts){ renameCtx=opts; const h=$('#renameModal h2'); if(h) h.textContent=opts.title||'修改名称'; if($('#renameInput')) $('#renameInput').value=opts.name||''; openModal('#renameModal'); }
-function openModal(sel){ const el=typeof sel==='string'?$(sel):sel; if(el){ _modalZTop+=1; el.style.zIndex=_modalZTop; if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('openModal '+(el.id||el.className)); el.classList.add('show'); raiseShell(); if(window.__syncDeckState) window.__syncDeckState(); wallDiag('openModal'); } }
-function closeModal(el){ if(!el) return; if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('closeModal '+(el.id||el.className)); el.classList.remove('show');
+function openModal(sel){ const el=typeof sel==='string'?$(sel):sel; if(el){ _modalZTop+=1; el.style.zIndex=_modalZTop; // 面板重新打开即脱离挂起态：清掉残留的同面板挂起条目，避免右键被判 dup 而跳过
+  if(suspendedPanels.some(p=>p.el===el)){ suspendedPanels=suspendedPanels.filter(p=>p.el!==el); renderRightDock(); }
+  el.classList.add('show'); raiseShell(); if(window.__syncDeckState) window.__syncDeckState(); } }
+function closeModal(el){ if(!el) return; el.classList.remove('show');
   if(suspendedPanels.some(p=>p.el===el)){ suspendedPanels=suspendedPanels.filter(p=>p.el!==el); renderRightDock(); } if(el.id==='appDetailModal'){ const b=$('#detailLaunchBtn'); if(b) b.classList.remove('launch-pulse'); delete kbFocusIdx['detail']; el.querySelectorAll('.kb-focus').forEach(x=>x.classList.remove('kb-focus')); } lowerShell(); if(window.__syncDeckState) window.__syncDeckState();
   // 壁纸唤醒错到下一帧：避开浮层关闭重排与原生 Z 序调整挤在同一帧，恢复期主线程不再被一次性占满。
   // 弹窗/详情全部关闭且无面板驻留时复位卡片选中，避免关闭后原卡片残留抬高
   if(!anyModalOpen() && !$('#webviewPanel').classList.contains('show') && !$('#aiPanel').classList.contains('show')){ clearSelection(); }
   if(window.__wakeWall) setTimeout(window.__wakeWall, 120);
-  wallDiag('closeModal'); }
+  }
 function anyModalOpen(){ return !!document.querySelector('.modal.show'); }
+// 当前打开的最顶层面板：普通弹窗按内联 zIndex 排序，其次网页/AI 面板；供穿透到 body 时回退挂起
+function topOpenPanel(){
+  const modals=[...document.querySelectorAll('.modal.show')].sort((a,b)=> (+b.style.zIndex||0)-(+a.style.zIndex||0));
+  if(modals[0]) return modals[0];
+  const wv=$('#webviewPanel'); if(wv&&wv.classList.contains('show')) return wv;
+  const ai=$('#aiPanel'); if(ai&&ai.classList.contains('show')) return ai;
+  return null;
+}
 function calcAge(b){ if(!b) return ''; const p=String(b).split('-').map(Number); if(p.length!==3||p.some(isNaN)) return ''; const [y,m,d]=p,t=new Date(); let a=t.getFullYear()-y; const tm=t.getMonth()+1,td=t.getDate(); if(tm<m||(tm===m&&td<d)) a--; return a>=0?a+' 岁':''; }
 let msgTimer=null;
 function confirmDialog(title, body, onConfirm, confirmText){
@@ -1131,27 +1141,10 @@ function initShellFeature(){
   }
   applyBgMode(bgMode);
   api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shell_bg_mode:bgMode})}).catch(()=>{});
-  const catOf=(x)=>x==='independent'?'gpu':'cpu';
-  // 启动校正：主进程进程类别与 localStorage 偏好类别不符（后端缺省迁移场景），通知换进程自愈重启。
-  if(window.shellAPI&&window.shellAPI.onCategory){
-    window.shellAPI.onCategory((cur)=>{
-      if(cur && catOf(bgMode)!==cur){
-        wallDiag(`category mismatch want=${catOf(bgMode)} cur=${cur}, restart`);
-        if(window.shellAPI.switchBackend) window.shellAPI.switchBackend(bgMode);
-      }
-    });
-  }
   const setMode=(m)=>{
-    const prev=bgMode;
     if(!inShell) m='independent'; // 浏览器环境仅独立模式可用
     bgMode=m; localStorage.setItem(MODE_KEY,m); applyBgMode(m);
     api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shell_bg_mode:m})}).catch(()=>{});
-    // 跨类别（独立 ↔ 融合/透视）才通知壳主进程换渲染后端进程；同类别（融合↔透视）同进程切 CSS
-    if(window.shellAPI&&window.shellAPI.switchBackend){
-      const cat=(x)=>x==='independent'?'gpu':'cpu';
-      if(cat(prev)!==cat(m)) window.shellAPI.switchBackend(m);
-    }
-    setTimeout(()=>wallDiag('mode:'+m),300);
   };
   if(modeIndBtn) on(modeIndBtn,'click',()=>setMode('independent'));
   if(modeBlendBtn) on(modeBlendBtn,'click',()=>setMode('blend'));
@@ -1180,7 +1173,7 @@ function initShellFeature(){
         _stallCount++;
         // 缓冲尚未就绪时先等解码；两次强制唤醒间隔 5 秒，避免解码没跟上就反复 play 抢核叠加。
         if(_stallCount>=1 && vd.readyState>=2 && Date.now()-_lastStallWakeAt>=5000){
-          _lastStallWakeAt=Date.now(); wakeWall(); wallDiag('stall-wake');
+          _lastStallWakeAt=Date.now(); wakeWall();
         }
       } else { _stallCount=0; }
     }
@@ -1216,9 +1209,7 @@ function initShellFeature(){
   }
 
   // ---- B 方案：透明 overlay 命中测试（空白穿透到下层，控件接收鼠标） ----
-  const diag=(m)=>{ try{ if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag(m); }catch(e){} };
   if(inShell && window.shellAPI && window.shellAPI.setIgnoreMouse){
-    diag('hook start bridgeVer='+(window.shellAPI.bridgeVer||'?')+' keys='+Object.keys(window.shellAPI).join(','));
     // 命中控件时只唤醒壁纸，不主动抢前台焦点：避免点击把壳从底层抬到普通层前部、盖住下层 Dock。
     // 键盘焦点由按键链路按需获取；打开面板/唤起仍走 raiseShell 置顶。
     document.addEventListener('mousedown', (e) => {
@@ -1227,13 +1218,9 @@ function initShellFeature(){
       if(e.target && e.target.closest && e.target.closest('#sunIcon')) return;
       if(window.__wakeWall) window.__wakeWall();
     });
-    setTimeout(()=>{
-      const vd=$('#wallpaperVideo'), im=$('#wallpaperImage');
-      diag('bg video paused='+(vd&&vd.paused)+' ready='+(vd&&vd.readyState)+' cur='+(vd&&vd.dataset.currentUrl)+' hidden='+(vd&&vd.classList.contains('hidden'))+' imgOp='+(im&&im.style.opacity));
-    },1500);
     const INTERACTIVE=[
-      '.side-dock','.side-dock-right','.topbar',
-      '.webview-panel','.ai-panel','.modal',
+      '.side-dock','.side-dock-right','.suspend-dock','.suspend-item','.topbar',
+      '.webview-panel','.ai-panel','.modal-box','.modal',
       '.sun-menu','.ctx-menu','.math-sym-panel',
       '.search-results','.restore-widget','.user-tip','.hub-pop'
     ].join(',');
@@ -1252,6 +1239,9 @@ function initShellFeature(){
     let lastMoveAt=0;
     const MOVE_THROTTLE=220;       // mousemove 命中节流：避免每帧 elementFromPoint 开销拖累桌面
     const CONFIRM_WIN=140;        // 边界确认窗：连续两次命中同一目标态才落位翻转，压制抖动横跳
+    // 自动隐藏任务栏呼出热区高度（本机实测 Shell_TrayWnd=48px）：面板抬到顶层期间，把屏幕底部这条带
+    // 判为穿透，让鼠标消息落到任务栏，避免铺满全屏的顶层壳窗挡住底边、呼不出自动隐藏任务栏。
+    const TASKBAR_HOTZONE=48;
     let candidateKey='', candidateAt=0;
 
     function applyIgnore(next){
@@ -1263,7 +1253,6 @@ function initShellFeature(){
       pendingNext=null;
       // 切回穿透（指针落在空白区）时复位卡片选中，避免穿透态 mouseleave 丢失造成残留抬高
       if(next){ try{ clearSelection(); }catch(e){} }
-      diag('applyIgnore ignore='+next);
       try{ window.shellAPI.setIgnoreMouse(next, next?{forward:true}:undefined); }catch(e){}
     }
     // 冷却到期补翻：冷却期内挂起的目标态在冷却结束后落位，避免边界抖动后穿透卡住
@@ -1271,10 +1260,17 @@ function initShellFeature(){
       if(pendingNext===null) return;
       if(Date.now()-lastFlipAt>=FLIP_COOLDOWN) applyIgnore(pendingNext);
     }, FLIP_COOLDOWN);
-    function hitTest(el){
+    // 面板/浮层是否处于顶层抬起态（此时壳被置 TOPMOST，底边才会压住任务栏热区）
+    function shellHeldTop(){
+      return anyModalOpen() ||
+        ($('#webviewPanel') && $('#webviewPanel').classList.contains('show')) ||
+        ($('#aiPanel') && $('#aiPanel').classList.contains('show'));
+    }
+    function hitTest(el, y){
       const independent = document.body.classList.contains('mode-independent');
       let key;
       if(!el){ key='out'; }
+      else if(typeof y==='number' && y>=0 && !independent && shellHeldTop() && y>=window.innerHeight-TASKBAR_HOTZONE){ key='out'; } // 抬起态：底部任务栏热区条带穿透
       else if(el.closest(INTERACTIVE) || el.closest('.card') || el.closest('.carousel')){ key='in'; }
       else if(independent){ key='in'; } // 独立模式：底板不透下层，壳内其余区域都接收鼠标
       else if(el.closest(PASS_THROUGH)){ key='out'; } // 混合/透视：透明共同区域穿透到下层 WE
@@ -1296,7 +1292,7 @@ function initShellFeature(){
         if(cancelled) return;
         if(pos&&typeof pos.x==='number'&&typeof pos.y==='number'&&
            pos.x>=0&&pos.y>=0&&pos.x<window.innerWidth&&pos.y<window.innerHeight){
-          hitTest(document.elementFromPoint(pos.x,pos.y));
+          hitTest(document.elementFromPoint(pos.x,pos.y), pos.y);
         }else{ applyIgnore(true); }
       }).catch(()=>{ if(!cancelled) applyIgnore(true); })
         .finally(()=>{ cursorReqPending=false; });
@@ -1310,11 +1306,11 @@ function initShellFeature(){
       const now=Date.now();
       if(now-lastMoveAt<MOVE_THROTTLE) return;
       lastMoveAt=now;
-      hitTest(document.elementFromPoint(e.clientX,e.clientY));
+      hitTest(document.elementFromPoint(e.clientX,e.clientY), e.clientY);
     }
     function onUp(e){
       if(e.buttons!==0) return;
-      hitTest(document.elementFromPoint(e.clientX,e.clientY));
+      hitTest(document.elementFromPoint(e.clientX,e.clientY), e.clientY);
     }
 
     // 兜底轮询：Windows 偶发漏掉 forward 过渡，忽略态下周期性重测（降频减少 IPC 与命中开销）
@@ -1326,8 +1322,6 @@ function initShellFeature(){
       cancelled=true; clearInterval(poll); clearInterval(flipTimer);
       try{ window.shellAPI.setIgnoreMouse(false); }catch(e){}
     });
-  } else {
-    diag('hook NOT start inShell='+inShell+' hasAPI='+!!(window.shellAPI)+' hasIgnore='+!!(window.shellAPI&&window.shellAPI.setIgnoreMouse));
   }
 
   // 左上七星左键：隐藏 / 显示全部图标（右键仍为设置菜单）
@@ -1411,16 +1405,6 @@ function singlePool(){ return (DATA&&DATA.wallpapers)||[]; }
 function groupPool(g){ return (DATA&&DATA.wallpapers||[]).filter(w=>wallGroupIds(w).includes(g)); }
 function groupNameOf(id){ const g=(DATA&&DATA.wallpaper_groups||[]).find(x=>x.id===id); return g?g.name:''; }
 function getWallpaperInterval(){ const s=(DATA&&DATA.settings)||{}; const m=s.wallpaper_mode||'single'; if(m==='group'){ const g=(DATA.wallpaper_groups||[]).find(g=>g.id===s.active_group_id); return g?Number(g.interval)||0:0; } return 0; }
-let _wallDiagLast=0;
-function wallDiag(tag){
-  try{
-    if(!(window.shellAPI&&window.shellAPI.diag)) return;
-    const now=Date.now(); if(now-_wallDiagLast<800) return; _wallDiagLast=now;
-    const vd=$('#wallpaperVideo');
-    if(!vd){ window.shellAPI.diag('wall['+tag+'] no-video'); return; }
-    window.shellAPI.diag(`wall[${tag}] paused=${vd.paused} ready=${vd.readyState} t=${vd.currentTime.toFixed(1)} url=${vd.dataset.currentUrl||''} op=${vd.style.opacity} hidden=${vd.classList.contains('hidden')} muted=${vd.muted} vol=${vd.volume} sound=${localStorage.getItem('wall_sound')} cls=${document.body.className}`);
-  }catch(e){}
-}
 function applyWallpaper(){
   // DATA 尚未就绪时不改动已有壁纸，避免早期空数据把已挂的视频清成空白
   if(!DATA) return;
@@ -1449,20 +1433,19 @@ function applyWallpaper(){
         vd.playbackRate = wallRateOf(item, m==='group'?'group':'single');
         const kick=()=>{ const p=vd.play(); if(p&&p.catch){ p.catch(()=>{ if(!vd.muted){ vd.muted=true; vd.play().catch(()=>{}); } }); } };
         // 元数据就绪即播放并显形，避免大视频卡在 canplay 之前一直透明
-        vd.onloadedmetadata=()=>{ vd.playbackRate=wallRateOf(item, m==='group'?'group':'single'); kick(); vd.style.opacity='1'; wallDiag('metadata'); };
-        vd.oncanplay=()=>{ vd.playbackRate=wallRateOf(item, m==='group'?'group':'single'); kick(); vd.style.opacity='1'; wallDiag('canplay'); };
+        vd.onloadedmetadata=()=>{ vd.playbackRate=wallRateOf(item, m==='group'?'group':'single'); kick(); vd.style.opacity='1'; };
+        vd.oncanplay=()=>{ vd.playbackRate=wallRateOf(item, m==='group'?'group':'single'); kick(); vd.style.opacity='1'; };
         // playing 兜底：前两个事件被浏览器节流/漏掉时，一旦真正起播就显形
-        vd.onplaying=()=>{ vd.style.opacity='1'; wallDiag('playing'); };
+        vd.onplaying=()=>{ vd.style.opacity='1'; };
         // 意外暂停自愈：非透视、未隐藏、且不是壳主动暂停时，被浏览器/降载暂停则自动续播
         vd.onpause=()=>{
-          wallDiag('pause');
           if(document.body.classList.contains('mode-transparent')) return;
           if(vd.classList.contains('hidden')||vd.dataset.pausedByShell==='1') return;
           if(!vd.dataset.currentUrl) return;
           const p=vd.play();
           if(p&&p.catch) p.catch(()=>{ setTimeout(()=>{ if(!vd.classList.contains('hidden') && vd.dataset.currentUrl){ vd.play().catch(()=>{}); } },500); });
         };
-        vd.onerror=()=>{ wallDiag('error'); try{ console.warn('[wallpaper] video error', vd.error&&vd.error.code, item.url); }catch(e){} };
+        vd.onerror=()=>{ try{ console.warn('[wallpaper] video error', vd.error&&vd.error.code, item.url); }catch(e){} };
       } else { vd.play().catch(()=>{}); vd.style.opacity='1'; }
     } else {
       vd.style.opacity='0'; vd.classList.add('hidden'); vd.pause(); vd.dataset.currentUrl='';
@@ -1577,7 +1560,8 @@ async function openDedupModal(kind){
 async function refresh(){
   DATA=await api('/api/state');
   if(!DATA||DATA.ok===false){ await new Promise(r=>setTimeout(r,1000)); DATA=await api('/api/state'); }
-  if(!DATA||DATA.ok===false){ showMessage('加载失败','无法读取数据，请确认 Flask 服务正在运行。'); return; }
+  if(!DATA||DATA.ok===false){ // 启动期后端可能尚未就绪：定时重试直到取到数据，避免界面一直晾空；不弹误导性失败提示
+    setTimeout(()=>{ refresh(); }, 1500); return; }
   if(!DATA.notes) DATA.notes=[];
   if(!DATA.bookmarks) DATA.bookmarks=[];
   renderProfile(); renderDock(); renderRowTitle(); renderApps(); renderMenu(); renderSettings(); renderRightDock(); applySelection(); startWallpaperRotation();
@@ -1661,23 +1645,21 @@ function applySelection(){ const t=countIn(selection.row); if(t<=0) return; if(s
 }
 // 退出选中模式：移除卡片选中抬层高亮；同步重置选中位置、清残留内联样式并失焦（鼠标划过/方向键移动会重新选中）
 function clearSelection(){
-  // 空跑早退：当前本就没有选中卡片时，不遍历整张卡片行、不写诊断日志，仅复位选中态与焦点
+  // 空跑早退：当前本就没有选中卡片时，不遍历整张卡片行，仅复位选中态与焦点
   if(!document.querySelector('.card.selected')){
     selection={row:'apps',index:-1};
     _selCardEl=null;
     const ae=document.activeElement; if(ae && ae.classList && ae.classList.contains('card')){ try{ ae.blur(); }catch(_){} }
     return;
   }
-  let n=0;
   if(_selCardEl && _selCardEl.classList.contains('selected')){
     _selCardEl.classList.remove('selected');
     _selCardEl.style.transform=''; _selCardEl.style.zIndex='';
-    n=1;
   } else {
     const cards=$$('.card');
     cards.forEach(el=>{
       if(el.classList.contains('selected')){
-        n++; el.classList.remove('selected');
+        el.classList.remove('selected');
         el.style.transform=''; el.style.zIndex='';
       }
     });
@@ -1685,7 +1667,6 @@ function clearSelection(){
   _selCardEl=null;
   selection={row:'apps',index:-1};
   const ae=document.activeElement; if(ae && ae.classList && ae.classList.contains('card')){ try{ ae.blur(); }catch(_){} }
-  if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('clearSelection removed='+n);
 }
 // 返回主界面：挂起网页 / 关闭 AI、备忘录、锚点与所有弹窗，再取消卡片选中并把壳降回底层
 function backToMain(){
@@ -1697,7 +1678,6 @@ function backToMain(){
   clearSelection();
   lowerShell();
   if(window.__syncDeckState) window.__syncDeckState();
-  if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('backToMain done');
 }
 function moveSelection(d){ const t=countIn('apps'); if(t<=0) return; selection.row='apps'; selection.index=(selection.index+d+t)%t; applySelection(); soundTick(); }
 // 通用键盘方向移动：在一组可点击元素间切换高亮，移动时播放与鼠标悬停相同的音效
@@ -1967,7 +1947,6 @@ function openWebview(url, title, appId) {
   if($('#wvAddressInput')) $('#wvAddressInput').value = url;
   resetWebviewPanelPos();
   if($('#webviewPanel')){ $('#webviewPanel').classList.add('show'); raiseShell(); if(window.__syncDeckState) window.__syncDeckState(); }
-  wallDiag('webview');
   if($('#restoreWidget')) $('#restoreWidget').classList.remove('show');
   closeModal($('#softwareModal')); closeModal($('#menuModal')); soundClick();
   if (appId) { activeAppDockId = appId; renderRightDock(); }
@@ -2016,6 +1995,8 @@ function updateRestoreWidget() {
     if (cnt > 0) { c.style.display = 'block'; c.textContent = cnt; }
     else { c.style.display = 'none'; }
   }
+  const sw=$('#restoreWidget'), sd=$('#suspendDock');
+  if(sd){ sd.style.top=(sw&&sw.classList.contains('show'))?'160px':'108px'; }
 }
 function closeWebview() {
   let closed = [];
@@ -3868,7 +3849,8 @@ function suspendPanel(el){
   if(!el) return;
   const kind=panelKindOf(el);
   const key=el.id||('panel-'+Math.random().toString(36).slice(2));
-  if(suspendedPanels.some(p=>p.key===key)) return;
+  const existing=suspendedPanels.find(p=>p.key===key);
+  if(existing){ suspendedPanels=suspendedPanels.filter(p=>p.key!==key); }
   if(kind==='wv'){ hideWebviewBackground(); }
   else if(kind==='ai'){ closeAiPanel(); }
   else if(kind==='note'){ suspendNote(); }
@@ -3878,7 +3860,7 @@ function suspendPanel(el){
 }
 function resumePanel(key){
   const p=suspendedPanels.find(x=>x.key===key);
-  if(!p) return;
+  if(!p){ return; }
   if(p.kind==='wv'){
     resetWebviewPanelPos();
     const wv=wvList.find(x=>x.id===activeWvId)||wvList[0];
@@ -3935,13 +3917,17 @@ function renderRightDock() {
     on(row, 'click', e => { if (e.target.classList.contains('ad-close') || e.target.closest('.ad-close')) { e.stopPropagation(); removeOpenApp(app.id); return; } e.stopPropagation(); activateOpenApp(app.id); });
     dock.appendChild(row);
   });
-  // 右键挂起的七星面板：右栏条目单击恢复，✕ 彻底关闭
-  suspendedPanels.forEach(p=>{
-    const row=document.createElement('div'); row.className='app-dock-btn';
-    row.innerHTML=`<span class="ad-icon">${p.icon}</span><span class="ad-label">${escapeHtml(p.title)}</span><span class="ad-actions"></span><span class="ad-close" title="彻底关闭">✕</span>`;
-    on(row,'click',e=>{ if(e.target.closest('.ad-close')){ e.stopPropagation(); closePanelForReal(p.el); return; } e.stopPropagation(); resumePanel(p.key); });
-    dock.appendChild(row);
-  });
+  // 右键挂起的七星面板：头像下方独立条目列，单击恢复，✕ 彻底关闭
+  const sDock=$('#suspendDock');
+  if(sDock){
+    sDock.innerHTML='';
+    suspendedPanels.forEach(p=>{
+      const row=document.createElement('div'); row.className='suspend-item';
+      row.innerHTML=`<span class="ad-icon">${p.icon}</span><span class="ad-label">${escapeHtml(p.title)}</span><span class="ad-close" title="彻底关闭">✕</span>`;
+      on(row,'click',e=>{ if(e.target.closest('.ad-close')){ e.stopPropagation(); closePanelForReal(p.el); return; } e.stopPropagation(); resumePanel(p.key); });
+      sDock.appendChild(row);
+    });
+  }
 }
 
 // ===== 办公区：文档 + 截图暂存（同一页，截图入口为 ☞ 图标） =====
@@ -5779,46 +5765,54 @@ document.addEventListener('mousemove',e=>{
 document.addEventListener('mouseup',()=>{ if(_modalDrag){ _modalDrag.head.style.cursor='grab'; _modalDrag=null; } });
 
 function setupClickOutside() {
-  // notes / anchor 有各自的挂起与关闭入口，不走通用遮罩关闭；其余弹窗（含文件选择弹窗）点遮罩空白处即关闭
+  // notes / anchor 有各自的挂起与关闭入口，不走通用遮罩；点遮罩空白处改为挂起（保留状态进右栏）
   const special = new Set(['notesModal', 'anchorModal']);
   $$('.modal').forEach(el => {
     if(!el || special.has(el.id)) return;
-    on(el, 'click', function(e){ if(e.target === this){ closePanelForReal(this); } });
+    on(el, 'click', function(e){ if(e.target === this){ suspendPanel(this); } });
   });
   const notesModal = $('#notesModal');
-  if(notesModal){ on(notesModal, 'click', function(e){ if(e.target === this) closePanelForReal(notesModal); }); }
+  if(notesModal){ on(notesModal, 'click', function(e){ if(e.target === this) suspendPanel(notesModal); }); }
   const anchorModal = $('#anchorModal');
   if(anchorModal){ on(anchorModal, 'click', function(e){ if(e.target === this) closeAnchorModal(true); }); }
+  // 点面板外的壁纸空白：挂起当前栈顶面板（保留状态进右栏）；点面板内、主界面控件、右栏条目不触发
   on(document, 'click', function(e){
-    const ai = $('#aiPanel'); if(!ai || !ai.classList.contains('show')) return;
-    if(e.target.closest('#aiPanel') || e.target.closest('.topbar') || e.target.closest('.side-dock') || e.target.closest('.side-dock-right') || e.target.closest('.modal.show') || e.target.closest('#webviewPanel')) return;
-    closePanelForReal(ai);
+    const top=topOpenPanel(); if(!top) return;
+    if(e.target.closest('.modal.show,#webviewPanel,#aiPanel')) return;
+    if(e.target.closest('.topbar,.side-dock,.side-dock-right,.suspend-dock,.top-actions,.search-bar-wrap,.site-card,.rec-item,.sort-item,.note-item,.dock-btn,.app-dock-btn,.suspend-item,.hub-btn,.sun-menu,.ctx-menu,.user-tip,.hub-pop,#restoreWidget,.math-sym-panel,#searchResults,#messageModal,.card')) return;
+    suspendPanel(top);
   });
   on(document, 'click', function(e){
     if(!activeHubId) return;
-    if(e.target.closest('#hubPop') || e.target.closest('.side-dock-right')) return;
+    if(e.target.closest('#hubPop') || e.target.closest('.side-dock-right') || e.target.closest('.suspend-dock')) return;
     closeHubPop();
-  });
-  on(document, 'click', function(e){
-    const panel = $('#webviewPanel'); if(!panel || !panel.classList.contains('show')) return;
-    if(Date.now() - lastOpenWvAt < 350) return;
-    if(e.target.closest('#webviewPanel') || e.target.closest('.topbar') || e.target.closest('.side-dock-right') || e.target.closest('.side-dock') || e.target.closest('#restoreWidget') || e.target.closest('.modal.show') || e.target.closest('#messageModal') || e.target.closest('.ai-panel') || e.target.closest('.site-card') || e.target.closest('#searchResults')) return;
-    closePanelForReal(panel);
   });
   // 主界面点击空白（非控件、无浮层）时取消卡片选中高亮；点卡片/控件本身不清除
   on(document, 'click', function(e){
     if(anyModalOpen()) return;
     if($('#webviewPanel') && $('#webviewPanel').classList.contains('show')) return;
     if($('#aiPanel') && $('#aiPanel').classList.contains('show')) return;
-    if(e.target.closest('.card,.side-dock,.side-dock-right,.topbar,.top-actions,.search-bar-wrap,.sun-menu,.ctx-menu,.user-tip,.site-card,.rec-item,.sort-item,.note-item,.dock-btn,.app-dock-btn,.restore-widget,.math-sym-panel,.webview-panel,.ai-panel,.modal.show,.hub-pop,.hub-btn')) return;
+    if(e.target.closest('.card,.side-dock,.side-dock-right,.topbar,.top-actions,.search-bar-wrap,.sun-menu,.ctx-menu,.user-tip,.site-card,.rec-item,.sort-item,.note-item,.dock-btn,.app-dock-btn,.suspend-item,.restore-widget,.math-sym-panel,.webview-panel,.ai-panel,.modal.show,.hub-pop,.hub-btn')) return;
     clearSelection();
   });
   // 右键：把当前打开的七星面板挂起到右栏（已有专门右键菜单的控件、输入框除外）
   on(document,'contextmenu',function(e){
-    if(e.target.closest('input,textarea,[contenteditable="true"]')) return;
-    if(e.target.closest('.card,#cardCtxMenu,.wv-tab,.note-item,.office-doc,.office-shot,.office-app,.hub-pop-item,.ctx-menu,#sunMenu,.app-dock-btn,.dock-btn,.site-card,.rec-item,.sort-item,.fs-item')) return;
-    const el=e.target.closest('.modal.show,#webviewPanel,#aiPanel');
-    if(el){ e.preventDefault(); e.stopPropagation(); suspendPanel(el); }
+    if(e.target.closest('input,textarea,[contenteditable="true"]')){ return; }
+    let el=e.target.closest('.modal.show,#webviewPanel,#aiPanel');
+    if(!el){
+      // 遮罩不拦截：右键落在面板空白处会穿透到 body。未点主界面控件时回退关闭栈顶面板。
+      const onChrome=e.target.closest('.card,.side-dock,.side-dock-right,.suspend-dock,.topbar,.top-actions,.search-bar-wrap,.site-card,.rec-item,.sort-item,.note-item,.dock-btn,.app-dock-btn,.suspend-item,.hub-btn,.sun-menu,.ctx-menu');
+      if(!onChrome && /^(BODY|HTML)$/.test(e.target.tagName)) el=topOpenPanel();
+    }
+    if(el){
+      // 面板内自带交互的标签 / 条目保留排除，避免误关闭打断其自身右键、选中或删除操作
+      const ex=e.target.closest('.wv-tab,.note-item,.office-doc,.office-shot,.office-app,.hub-pop-item,.ctx-menu,#sunMenu,#cardCtxMenu,.fs-item');
+      if(ex){ return; }
+      e.preventDefault(); e.stopPropagation(); closePanelForReal(el);
+      return;
+    }
+    // 主界面：卡片 / dock / 菜单等有自身右键操作的控件不进入挂起分派
+    if(e.target.closest('.card,#cardCtxMenu,.app-dock-btn,.suspend-item,.dock-btn,.site-card,.rec-item,.sort-item,.ctx-menu,#sunMenu,.hub-pop-item,.fs-item')) return;
   });
 }
 
@@ -5848,6 +5842,7 @@ function reclaimIdleMemory(){
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  try{
   ensureDomForNewFeatures();
   initAudio(); initMusicPlayer(); initWallSound(); initAnimToggle(); initSunFeature(); initShellFeature(); bindSoftwareCatTabs(); setupClickOutside(); startReminderPoll();
   // 各弹窗标题栏可整体拖动（备忘录侧栏标题、菜单标签行同样生效）
@@ -6568,7 +6563,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const ae = document.activeElement;
     const aeTag = ae && ae.tagName ? ae.tagName : '';
     const formEl = ['INPUT', 'TEXTAREA', 'SELECT'].includes(aeTag) || !!(ae && ae.isContentEditable);
-    if(window.shellAPI && window.shellAPI.diag) window.shellAPI.diag('keydown key='+e.key+' ae='+aeTag+' modal='+anyModalOpen());
     if(formEl){
       const inSettings = ae && ae.closest && !!ae.closest('#settingsModal');
       if(!(inSettings && ['a','d','w','s','enter'].includes(key))){ return; }
@@ -7050,29 +7044,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $$('[data-close]').forEach(b => on(b, 'click', () => { const m = b.closest('.modal'); if(m) closeModal(m); }));
 
   refresh().then(() => {
-    try{
-      const d=$('#sideDock'),r=$('#appRow'),ta=document.querySelector('.top-actions');
-      if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('DOMREAD cls='+document.body.className+' dock='+(d?d.children.length:-1)+' row='+(r?r.children.length:-1)+' sun='+($('#sunIcon')?'y':'n')+' actions='+(ta?ta.children.length:-1));
-      try{
-        const mt=$('#rowTitle'), main=document.querySelector('.main'), c0=r&&r.children[0];
-        let det='CARDBUG title='+(mt?JSON.stringify(mt.textContent.trim()):'?')+' scrollL='+(r?Math.round(r.scrollLeft):-1)
-          +' mainOp='+(main?getComputedStyle(main).opacity:'?')+' mainVis='+(main?getComputedStyle(main).visibility:'?')+' mainZ='+(main?getComputedStyle(main).zIndex:'?');
-        if(c0){ const cc=c0.querySelector('.card-cover'), lb=c0.querySelector('.card-label');
-          det+=' cardTxt='+JSON.stringify((c0.textContent||'').trim().slice(0,20));
-          if(cc){ const cs=getComputedStyle(cc); det+=' coverBg='+(cs.backgroundImage||'').slice(0,40)+' coverOp='+cs.opacity+' coverColor='+cs.color; }
-          if(lb){ const ls=getComputedStyle(lb); det+=' lblColor='+ls.color+' lblOp='+ls.opacity+' lblTxt='+JSON.stringify((lb.textContent||'').slice(0,12)); }
-        }
-        window.shellAPI.diag(det);
-      }catch(e){}
-      const _sample=()=>{
-        try{
-          const items=[['sun',$('#sunIcon')],['dock0',d&&d.children[0]],['card0',r&&r.children[0]],['actions',ta],['search',$('#searchInput')],['brand',document.querySelector('.brand-text')]];
-          items.forEach(([k,el])=>{ if(!el) return; const cs=getComputedStyle(el), b=el.getBoundingClientRect();
-            window.shellAPI.diag('DOMRECT '+k+' disp='+cs.display+' op='+cs.opacity+' vis='+cs.visibility+' rect='+Math.round(b.x)+','+Math.round(b.y)+','+Math.round(b.width)+'x'+Math.round(b.height)+' tf='+cs.transform); });
-        }catch(e){}
-      };
-      _sample(); setTimeout(_sample, 4000);
-    }catch(e){}
     if(localStorage.getItem('wall_sound') === '1'){ const vd = $('#wallpaperVideo'); if(vd && vd.src) { vd.muted = false; vd.volume = (localStorage.getItem('wall_volume') || 50) / 100; } }
   }).catch(e=>{ try{ if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('REFRESH_ERR '+(e&&(e.stack||e.message)||e)); }catch(_){} });
+  }catch(err){ try{ if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('INIT_ERR '+(err&&(err.stack||err.message)||err)); }catch(_){} }
 });

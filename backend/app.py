@@ -1341,8 +1341,21 @@ def load_data():
     if not os.path.exists(DATA_FILE):
         save_data(json.loads(json.dumps(DEFAULT_DATA)))
         return json.loads(json.dumps(DEFAULT_DATA))
-    with open(DATA_FILE, 'r', encoding='utf-8') as f:
-        data = json.load(f)
+    try:
+        with open(DATA_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            raise ValueError('data.json root is not an object')
+    except Exception:
+        # 数据文件损坏 / 非对象：先把坏文件留档备份，再回退默认数据，避免所有接口连带 500
+        try:
+            backup = DATA_FILE + '.corrupt-' + time.strftime('%Y%m%d-%H%M%S')
+            shutil.copy2(DATA_FILE, backup)
+        except Exception:
+            pass
+        data = json.loads(json.dumps(DEFAULT_DATA))
+        save_data(data)
+        return data
     data = migrate(data)
     before = json.dumps(data.get('asset_history'), ensure_ascii=False)
     _prune_asset_history(data)
@@ -2167,12 +2180,6 @@ def _refresh_shortcut_icons():
         return False, str(e)
 
 
-@app.route('/api/shortcut/refresh-icon', methods=['POST'])
-def api_refresh_shortcut_icon():
-    ok, msg = _refresh_shortcut_icons()
-    return jsonify(ok=ok, message=msg, icon=_ensure_icon_ico())
-
-
 _NEXUS_REG_SUB = r'Software\WinSTEP2000\NeXuS\Docks'
 
 def _nexus_exe_path():
@@ -2851,116 +2858,6 @@ def api_open_repkg_gui():
         return jsonify(ok=True, path=REPKG_GUI)
     except Exception as e:
         return jsonify(ok=False, message=str(e))
-
-_PICKER = {'proc': None, 'lock': threading.Lock()}
-
-
-def _picker_ensure():
-    """复用常驻选择器进程；首次启动时等待其 ready 行。"""
-    p = _PICKER['proc']
-    if p is not None and p.poll() is None:
-        return p
-    try:
-        if getattr(sys, 'frozen', False):
-            picker_argv = [os.path.join(SCRIPT_DIR, 'picker_daemon.exe')]
-        else:
-            daemon_py = os.path.join(SCRIPT_DIR, 'picker_daemon.py')
-            if not os.path.isfile(daemon_py):
-                alt = os.path.join(SCRIPT_DIR, '..', '..', 'py', 'picker_daemon.py')
-                if os.path.isfile(alt):
-                    daemon_py = alt
-            picker_argv = [sys.executable, daemon_py]
-        p = subprocess.Popen(picker_argv,
-                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                             text=True, encoding='utf-8', bufsize=1,
-                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-        ready = p.stdout.readline()
-        if not ready.strip():
-            _PICKER['proc'] = None
-            return None
-    except Exception:
-        _PICKER['proc'] = None
-        return None
-    _PICKER['proc'] = p
-    return p
-
-
-def _picker_pick(mode, init, timeout=300):
-    """弹一次原生选择框，返回 (paths, error)。"""
-    with _PICKER['lock']:
-        p = _picker_ensure()
-        if p is None:
-            return None, '本机选择框启动失败'
-        try:
-            p.stdin.write(json.dumps({'mode': mode, 'dir': init}) + '\n')
-            p.stdin.flush()
-        except Exception as e:
-            _PICKER['proc'] = None
-            return None, f'选择框通信失败：{e}'
-        box = {}
-
-        def _rd():
-            try:
-                box['line'] = p.stdout.readline()
-            except Exception:
-                box['line'] = ''
-
-        t = threading.Thread(target=_rd, daemon=True)
-        t.start()
-        t.join(timeout)
-        line = box.get('line')
-        if line is None:
-            try:
-                p.kill()
-            except Exception:
-                pass
-            _PICKER['proc'] = None
-            return None, '等待选择超时'
-        if not line.strip():
-            _PICKER['proc'] = None
-            return None, '选择框已退出，请重试'
-        try:
-            res = json.loads(line)
-        except Exception:
-            return None, '选择框返回异常'
-        if res.get('error'):
-            return None, res['error']
-        return res.get('paths') or [], None
-
-
-@app.route('/api/pick-local', methods=['POST'])
-def api_pick_local():
-    """常驻选择器：可指定初始目录，选中后复制进对应素材目录并返回 URL。"""
-    body = request.get_json(silent=True) or {}
-    kind = (body.get('kind') or '').lower()
-    mode = (body.get('mode') or 'files').lower()
-    targets = {'avatar': (AVATAR_DIR, 'avatar'), 'cover': (COVER_DIR, 'cover'),
-               'wallpaper': (WALLPAPER_DIR, 'wallpaper'), 'audio': (AUDIO_DIR, 'audio')}
-    if kind not in targets:
-        return jsonify(ok=False, message='未知的素材类型')
-    target, sub = targets[kind]
-    init = body.get('dir') or target
-    if not os.path.isdir(init): init = target
-    paths, err = _picker_pick(mode, init)
-    if err:
-        return jsonify(ok=False, message=err)
-    if not paths:
-        return jsonify(ok=True, urls=[], count=0, cancelled=True)
-    urls = []
-    for src in paths:
-        ext = src.rsplit('.', 1)[-1].lower() if '.' in src else ''
-        if ext not in ALLOWED_EXT: continue
-        name = _safe_filename(os.path.basename(src))
-        stem, suffix = os.path.splitext(name)
-        dst = os.path.join(target, name)
-        if os.path.exists(dst):
-            dst = os.path.join(target, f'{stem}_{uuid.uuid4().hex[:4]}{suffix}')
-        try:
-            shutil.copy2(src, dst)
-        except Exception:
-            continue
-        urls.append(f'/static/uploads/{sub}/{os.path.basename(dst)}')
-    return jsonify(ok=True, urls=urls, count=len(urls))
 
 
 FS_IMG_EXT = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'}
@@ -4689,150 +4586,6 @@ def _read_pkg_title(pkg_dir):
             pass
     return ""
 
-@app.route('/api/wallpapers/scan-dir', methods=['POST'])
-def api_wallpaper_scan_dir():
-    body = request.get_json(force=True, silent=True) or {}
-    folder = (body.get('dir') or '').strip().strip('"').strip("'")
-    if not folder:
-        folder = WALLPAPER_DIR
-    folder = _resolve_path(folder)
-    group_id = (body.get('group_id') or '').strip()
-    if not folder or not os.path.isdir(folder):
-        return jsonify(ok=False, message='目录不存在，请检查路径')
-    if group_id and not find_group(load_data(), group_id):
-        return jsonify(ok=False, message='指定的分组不存在')
-
-    data = load_data()
-    added, reused, skipped = [], [], []
-
-    def is_preview(fn):
-        return bool(re.search(r"preview|cover|poster|封面", fn, re.I))
-
-    # 平铺目录：folder 直属就是散视频（如已整理好的壁纸素材文件夹），逐个登记
-    flat_vids = []
-    flat_mpkgs = []
-    flat_pkgs = []
-    for fn in os.listdir(folder):
-        fp = os.path.join(folder, fn)
-        if not os.path.isfile(fp): continue
-        ext = os.path.splitext(fn)[1].lower()
-        if ext in (".mp4", ".webm") and not is_preview(fn):
-            flat_vids.append(fp)
-        elif ext == ".mpkg":
-            flat_mpkgs.append(fp)
-        elif ext == ".pkg":
-            flat_pkgs.append(fp)
-
-    for src in flat_vids:
-        title = os.path.splitext(os.path.basename(src))[0]
-        try:
-            url, _ = _copy_to_uploads(src, os.path.splitext(src)[1].lstrip("."))
-            item, status = _register_wallpaper(data, url, title, group_id)
-            (added if status == "added" else reused).append({"name": item["name"], "url": url})
-        except OSError as e:
-            skipped.append({"name": title, "reason": f"视频复制失败: {e}"})
-    for mpkg in flat_mpkgs:
-        label = re.sub(r"\W", "", os.path.splitext(os.path.basename(mpkg))[0])[:12]
-        url, mtitle = _extract_mpkg(mpkg, label)
-        title = mtitle or os.path.splitext(os.path.basename(mpkg))[0]
-        if url:
-            item, status = _register_wallpaper(data, url, title, group_id)
-            (added if status == "added" else reused).append({"name": item["name"], "url": url})
-        else:
-            skipped.append({"name": title, "reason": "mpkg 内未提取到可用视频/图片"})
-    for pkg in flat_pkgs:
-        label = re.sub(r"\W", "", os.path.splitext(os.path.basename(pkg))[0])[:12]
-        title = os.path.splitext(os.path.basename(pkg))[0]
-        url = _extract_pkg_via_repkg(pkg, label)
-        if not url:
-            url = _extract_pkg_video(pkg, label)
-        if not url:
-            url = _extract_pkg_image(pkg, label)
-        if url:
-            item, status = _register_wallpaper(data, url, title, group_id)
-            (added if status == "added" else reused).append({"name": item["name"], "url": url})
-        else:
-            skipped.append({"name": title, "reason": "pkg 内未提取到可用视频/图片（纯实时演算需录屏）"})
-    if flat_vids or flat_mpkgs or flat_pkgs:
-        save_data(data)
-        return jsonify(ok=True, added=added, reused=reused, skipped=skipped)
-
-    # 工程父目录：每个子目录是一个 WE 工程；若当前目录本身就是工程（含 project.json / scene.pkg），直接处理它
-    def _looks_like_project(d):
-        if os.path.exists(os.path.join(d, "project.json")):
-            return True
-        try:
-            for f in os.listdir(d):
-                if f.lower() == "scene.pkg":
-                    return True
-        except OSError:
-            pass
-        return False
-
-    if _looks_like_project(folder):
-        entries = [folder]
-    else:
-        entries = [os.path.join(folder, d) for d in os.listdir(folder)
-                   if os.path.isdir(os.path.join(folder, d))]
-        if not entries:
-            entries = [folder]
-
-    for proj_dir in entries:
-        title = _read_pkg_title(proj_dir) or os.path.basename(proj_dir)
-        # 1) 目录内自带视频文件（排除预览图）
-        vids = []
-        for root, _, fns in os.walk(proj_dir):
-            for fn in fns:
-                ext = os.path.splitext(fn)[1].lower()
-                if ext in (".mp4", ".webm") and not is_preview(fn):
-                    vids.append(os.path.join(root, fn))
-        if vids:
-            # 取体积最大的主视频
-            vids.sort(key=lambda p: os.path.getsize(p), reverse=True)
-            src = vids[0]
-            try:
-                url, _ = _copy_to_uploads(src, os.path.splitext(src)[1].lstrip("."))
-                item, status = _register_wallpaper(data, url, title, group_id)
-                (added if status == "added" else reused).append({"name": item["name"], "url": url})
-                continue
-            except OSError as e:
-                skipped.append({"name": title, "reason": f"视频复制失败: {e}"})
-                continue
-        # 2) mpkg(zip) 直解 → scene.pkg 内嵌视频解包
-        pkgs = [os.path.join(root, f) for root, _, fns in os.walk(proj_dir)
-                for f in fns if f.lower() == "scene.pkg"]
-        mpkgs = [os.path.join(root, f) for root, _, fns in os.walk(proj_dir)
-                 for f in fns if f.lower().endswith(".mpkg")]
-        label = re.sub(r"\W", "", os.path.basename(proj_dir))[:12]
-        url = None
-        if mpkgs:
-            url, mtitle = _extract_mpkg(mpkgs[0], label)
-            if mtitle:
-                title = mtitle
-        if not url and pkgs:
-            url = _extract_pkg_via_repkg(pkgs[0], label)
-            if not url:
-                url = _extract_pkg_video(pkgs[0], label)
-        # 3) 静态原图回退：目录预览/原图 → pkg 内裸 JPEG/PNG
-        if not url:
-            img = _find_dir_image(proj_dir)
-            if img:
-                try:
-                    url, _ = _copy_to_uploads(img, os.path.splitext(img)[1].lstrip("."))
-                except OSError:
-                    url = None
-        if not url and pkgs:
-            url = _extract_pkg_image(pkgs[0], label)
-        if url:
-            item, status = _register_wallpaper(data, url, title, group_id)
-            (added if status == "added" else reused).append({"name": item["name"], "url": url})
-        else:
-            skipped.append({"name": title, "reason": "纯实时演算且未提取到可用图片，需录屏"})
-        continue
-
-    save_data(data)
-    return jsonify(ok=True, added=added, reused=reused, skipped=skipped)
-
 @app.route('/api/wallpapers/import-pkg', methods=['POST'])
 def api_wallpaper_import_pkg():
     """接收前端拖入/选择的 .pkg 场景包，调用 REPKG CLI（含裸切回退）提取主视频或图片入库。"""
@@ -5846,70 +5599,6 @@ def autostart_set(on):
     return autostart_get()
 
 
-# ---- 系统状态采集（ctypes 原生，不引入 psutil 依赖） ----
-_cpu_last = None
-
-def _system_status():
-    global _cpu_last
-    import ctypes
-    from ctypes import wintypes
-    k32 = ctypes.windll.kernel32
-    # CPU：两次 GetSystemTimes 差值占比
-    idle = wintypes.FILETIME(); kern = wintypes.FILETIME(); user = wintypes.FILETIME()
-    cpu_pct = None
-    try:
-        k32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kern), ctypes.byref(user))
-        def _ft(ft): return (ft.dwHighDateTime << 32) | ft.dwLowDateTime
-        cur = (_ft(idle), _ft(kern), _ft(user))
-        if _cpu_last is not None:
-            d_idle = cur[0] - _cpu_last[0]
-            d_total = (cur[1] - _cpu_last[1]) + (cur[2] - _cpu_last[2])
-            if d_total > 0:
-                cpu_pct = round(max(0, min(100, (1 - d_idle / d_total) * 100)), 1)
-        _cpu_last = cur
-    except Exception:
-        _cpu_last = None
-    # 内存：GlobalMemoryStatusEx
-    mem = {'total': 0, 'avail': 0, 'percent': 0}
-    try:
-        class MEMORYSTATUSEX(ctypes.Structure):
-            _fields_ = [('dwLength', wintypes.DWORD), ('dwMemoryLoad', wintypes.DWORD),
-                        ('ullTotalPhys', ctypes.c_ulonglong), ('ullAvailPhys', ctypes.c_ulonglong),
-                        ('ullTotalPageFile', ctypes.c_ulonglong), ('ullAvailPageFile', ctypes.c_ulonglong),
-                        ('ullTotalVirtual', ctypes.c_ulonglong), ('ullAvailVirtual', ctypes.c_ulonglong),
-                        ('ullAvailExtendedVirtual', ctypes.c_ulonglong)]
-        ms = MEMORYSTATUSEX(); ms.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
-        k32.GlobalMemoryStatusEx(ctypes.byref(ms))
-        mem = {'total': ms.ullTotalPhys, 'avail': ms.ullAvailPhys, 'percent': ms.dwMemoryLoad}
-    except Exception:
-        pass
-    # 磁盘：各存在盘符根
-    disks = []
-    try:
-        for base in _existing_drives():
-            try:
-                du = shutil.disk_usage(base)
-                disks.append({'drive': base[:2], 'total': du.total, 'used': du.used, 'free': du.free,
-                              'percent': round(du.used / du.total * 100, 1) if du.total else 0})
-            except Exception:
-                continue
-    except Exception:
-        pass
-    # 电池：GetSystemPowerStatus
-    bat = {'ac': None, 'percent': None, 'charging': None}
-    try:
-        class POWERSTATUS(ctypes.Structure):
-            _fields_ = [('ACLineStatus', wintypes.BYTE), ('BatteryFlag', wintypes.BYTE),
-                        ('BatteryLifePercent', wintypes.BYTE), ('Reserved1', wintypes.BYTE),
-                        ('BatteryLifeTime', wintypes.DWORD), ('BatteryFullLifeTime', wintypes.DWORD)]
-        ps = POWERSTATUS(); k32.GetSystemPowerStatus(ctypes.byref(ps))
-        bat['ac'] = (ps.ACLineStatus == 1)
-        bat['charging'] = (ps.BatteryFlag == 4)
-        if ps.BatteryLifePercent <= 100: bat['percent'] = ps.BatteryLifePercent
-    except Exception:
-        pass
-    return {'cpu': cpu_pct, 'mem': mem, 'disks': disks, 'battery': bat}
-
 
 def _relocate_candidates(p, limit=8):
     """原路径失效时，返回排序后的候选路径列表（多命中供前端选择），不写入重定位缓存。"""
@@ -6025,10 +5714,6 @@ def api_autostart_set():
 
 
 # ---- 系统状态挂件 ----
-@app.route('/api/system/status')
-def api_system_status():
-    return jsonify(ok=True, status=_system_status())
-
 
 # ---- 内置系统快捷入口 ----
 SYSTEM_ENTRIES = [
@@ -6289,21 +5974,6 @@ def api_docs_add():
     data.setdefault('docs', []).append(item); save_data(data)
     return jsonify(ok=True, doc=item)
 
-@app.route('/api/docs/batch-delete', methods=['POST'])
-def api_docs_batch_delete():
-    """批量移除文档条目：一次读取、一次落盘，避免逐条请求造成的卡顿。只删条目记录，不动磁盘文件。"""
-    body = request.get_json(silent=True) or {}
-    ids = set(str(i) for i in (body.get('ids') or []))
-    if not ids:
-        return jsonify(ok=True, removed=0)
-    data = load_data()
-    before = len(data.get('docs', []))
-    data['docs'] = [x for x in data.get('docs', []) if str(x.get('id')) not in ids]
-    removed = before - len(data['docs'])
-    if removed:
-        save_data(data)
-    return jsonify(ok=True, removed=removed)
-
 @app.route('/api/docs/<did>', methods=['DELETE'])
 def api_docs_delete(did):
     data = load_data()
@@ -6431,21 +6101,6 @@ def api_office_apps_scan():
             item['cover'] = url
     save_data(data)
     return jsonify(ok=True, added=added, apps=_office_apps_list(data))
-
-@app.route('/api/office-apps/batch-delete', methods=['POST'])
-def api_office_apps_batch_delete():
-    """批量移除办公软件条目：一次读取、一次落盘。"""
-    body = request.get_json(silent=True) or {}
-    ids = set(str(i) for i in (body.get('ids') or []))
-    if not ids:
-        return jsonify(ok=True, removed=0)
-    data = load_data()
-    before = len(data['apps'])
-    data['apps'] = [a for a in data['apps'] if not (a.get('zone') == 'office' and str(a['id']) in ids)]
-    removed = before - len(data['apps'])
-    if removed:
-        save_data(data)
-    return jsonify(ok=True, removed=removed)
 
 @app.route('/api/office-apps/<app_id>', methods=['DELETE'])
 def api_office_apps_remove(app_id):
