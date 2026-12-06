@@ -14,7 +14,7 @@ from core_utils import _is_newer
 
 update_bp = Blueprint('update', __name__)
 
-VERSION = "1.0.5"
+VERSION = "1.0.6"
 UPDATE_MANIFEST_URL = os.environ.get('SEVEN_STARS_UPDATE_URL', '').strip()
 
 

@@ -1,6 +1,6 @@
 {
   "name": "seven-stars-shell",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "七星启动器桌面壳（Electron）",
   "author": "Seven Stars",
   "main": "main.js",
