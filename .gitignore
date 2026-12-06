@@ -28,9 +28,7 @@ backup-*/
 # ===== 运行时可写数据（用户数据 / 素材 / 日志，不入库）=====
 data/
 backup/
-desktop/backend/static/uploads/
-desktop/backend/static/ico/
-desktop/backend/static/music/
+desktop/static/
 web/data/
 desktop/tools/we_incoming/
 *.log

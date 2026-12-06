@@ -17,7 +17,7 @@ hidden = [
     'flask', 'jinja2', 'jinja2.ext', 'jinja2.utils', 'werkzeug', 'markupsafe',
     'itsdangerous', 'click', 'blinker',
     'PIL', 'PIL.Image', 'PIL.ImageOps',
-    'diagnostics', 'security',
+    'diagnostics', 'security', 'shell_native', 'translation', 'web_utils', 'core_utils', 'paths', 'software_scan', 'assets', 'datastore', 'documents', 'icon_extract', 'fs_scan', 'anim_assets', 'bp_notes', 'bp_reminders', 'bp_folders', 'bp_clipboard', 'bp_bookmarks', 'bp_music', 'bp_apps', 'bp_system', 'bp_shots', 'bp_flags', 'bp_status', 'bp_apilog', 'bp_translate', 'bp_update', 'bp_autostart', 'bp_backup', 'bp_shell', 'bp_static', 'bp_docs', 'bp_fs', 'bp_proxy', 'bp_open', 'bp_uploads',
 ]
 
 # 主后端不使用 tkinter / 重型数据科学库，显式排除以瘦身（PIL 用于 exe 图标抽取，保留）
