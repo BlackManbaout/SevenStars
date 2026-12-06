@@ -2048,6 +2048,16 @@ function openCropModal(file,ar,cb){
 }
 const fsState = { kind:'avatar', types:'image', multi:false, dir:'', parent:'', root:'', files:[], dirs:[], sel:new Set(), cb:null, askName:false, nameDefault:'', fromWe:false, viewOnly:false, pickOnly:false, appId:'', renderList:[], renderCount:0 };
 
+// 文件弹窗按来源页面染色：壁纸/设置图标与动画→霓虹青，资料头像→白金花园，其余保持中性深玻璃
+function applyFsTheme(kind){
+  const m = $('#fsModal'); if(!m) return;
+  m.classList.remove('fs-theme-neon','fs-theme-garden','fs-theme-pink');
+  const neonKinds=['wallpaper','icon_library','anim','icon_history','anim_history'];
+  const gardenKinds=['avatar','avatar_history'];
+  if(neonKinds.includes(kind)) m.classList.add('fs-theme-neon');
+  else if(gardenKinds.includes(kind)) m.classList.add('fs-theme-garden');
+}
+
 // 命名弹窗：返回 Promise；null=取消，''=自动命名，其他=用户输入的名字
 let nameAskResolve = null;
 function askName(opts){
@@ -2075,6 +2085,7 @@ const FS_PLAY_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" fill="rgba(
 async function fsOpen(kind, opts){
   opts = opts || {};
   fsState.kind = kind;
+  applyFsTheme(kind);
   fsState.types = opts.types || 'image';
   fsState.multi = !!opts.multi;
   fsState.cb = opts.onDone || null;
@@ -2100,6 +2111,7 @@ async function fsOpen(kind, opts){
 function fsBrowse(kind, opts){
   opts = opts || {};
   fsState.kind = kind;
+  applyFsTheme(kind);
   fsState.types = opts.types || 'media';
   fsState.multi = false;
   fsState.cb = null;
@@ -6180,7 +6192,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (tab.dataset.fcat) return; // 整合包分类跳过
       const parent = tab.parentElement; parent.querySelectorAll('.tab').forEach(t=>t.classList.remove('active')); tab.classList.add('active');
       const id = tab.dataset.tab;
-      if(tab.dataset.tab){ $$('.tab-panel').forEach(p=>p.classList.add('hidden')); if($('#tab-'+tab.dataset.tab)) $('#tab-'+tab.dataset.tab).classList.remove('hidden'); if(tab.dataset.tab==='api-log') renderApiLogs(); kbArea['settings']='tabs'; delete kbFocusIdx['settings']; delete kbFocusIdx['settings-filter']; delete kbFocusIdx['settings-items']; delete kbFocusIdx['settings-grp']; delete kbFocusIdx['settings-groups']; document.querySelectorAll('.kb-focus').forEach(el=>el.classList.remove('kb-focus')); paintSettingsInit(); }
+      if(tab.dataset.tab){ $$('.tab-panel').forEach(p=>p.classList.add('hidden')); if($('#tab-'+tab.dataset.tab)) $('#tab-'+tab.dataset.tab).classList.remove('hidden'); const sm=$('#settingsModal'); if(sm) sm.classList.toggle('wall-active', tab.dataset.tab==='wallpaper'); if(tab.dataset.tab==='api-log') renderApiLogs(); kbArea['settings']='tabs'; delete kbFocusIdx['settings']; delete kbFocusIdx['settings-filter']; delete kbFocusIdx['settings-items']; delete kbFocusIdx['settings-grp']; delete kbFocusIdx['settings-groups']; document.querySelectorAll('.kb-focus').forEach(el=>el.classList.remove('kb-focus')); paintSettingsInit(); }
     });
   });
   $$('.mode-btn[data-mode]').forEach(b => { on(b, 'click', async () => { kbArea['settings']='tabs'; delete kbFocusIdx['settings']; delete kbFocusIdx['settings-filter']; delete kbFocusIdx['settings-items']; delete kbFocusIdx['settings-grp']; delete kbFocusIdx['settings-groups']; document.querySelectorAll('.kb-focus').forEach(el=>el.classList.remove('kb-focus')); await api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wallpaper_mode:b.dataset.mode})}); await refresh(); paintSettingsInit(); }); });

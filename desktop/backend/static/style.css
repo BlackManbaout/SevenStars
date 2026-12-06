@@ -44,6 +44,19 @@
   --warn-tint:rgba(251,191,36,.10);
   --danger-tint-hover:rgba(248,113,113,.26);
   --warn-border:rgba(251,191,36,.35);
+
+  /* 深色毛玻璃令牌（PS5 + macOS 融合）：主容器强磨砂，条目轻半透明 */
+  --glass-panel:rgba(16,20,30,.58);
+  --glass-panel-strong:rgba(13,17,26,.66);
+  --glass-card:rgba(255,255,255,.06);
+  --glass-card-hover:rgba(255,255,255,.10);
+  --glass-hi:rgba(255,255,255,.10);
+  --glass-border:rgba(255,255,255,.10);
+  --glass-border-blue:rgba(120,170,255,.16);
+  --glass-blur:blur(22px) saturate(160%);
+  --glass-blur-light:blur(12px) saturate(150%);
+  --glass-shadow:0 18px 48px rgba(0,0,0,.5);
+  --glass-radius:16px;
 }
 html, body { height:100%; }
 body { margin:0; font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif; color:var(--text-1); overflow:hidden; background:var(--bg); user-select:none; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
@@ -1210,3 +1223,1103 @@ body.floating-open *::after { animation-play-state: running !important; }
 #toastBox.show { opacity:1; top:28px; }
 #toastBox .toast-title { font-size:15px; font-weight:700; letter-spacing:.5px; color:#f5c85a; text-shadow:0 0 10px rgba(245,200,90,.35); }
 #toastBox .toast-body { font-size:12.5px; color:rgba(245,226,180,.85); }
+
+/* ============================================================
+   深色毛玻璃主题层（PS5 + macOS 融合）
+   仅覆写材质 / 描边 / 圆角 / 选中态；布局、间距与交互逻辑不变。
+   回退方式：删除本块即恢复原实色表面。
+   ============================================================ */
+
+/* —— 主浮层：弹窗外壳（办公区 / 备忘录 / 资料中心 / 整合包中心 / 壁纸设置等） —— */
+.modal-box {
+  background: var(--glass-panel);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-border);
+  border-radius: var(--glass-radius);
+  box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
+}
+
+/* —— 网页 / AI 内嵌面板：外壳更强玻璃；网页内容区白底保持可读 —— */
+.webview-panel, .ai-panel {
+  background: var(--glass-panel-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-border-blue);
+  border-radius: var(--glass-radius);
+  box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
+}
+.wv-head { background: rgba(255,255,255,.05); }
+.wv-address-row { background: rgba(255,255,255,.03); }
+
+/* —— 轻量浮层：太阳菜单 / 搜索结果 / 用户名片 / 合集弹出 / 右键菜单 / 符号面板 —— */
+.sun-menu, .search-results, .user-tip, .hub-pop, .ctx-menu, .math-sym-panel {
+  background: var(--glass-panel);
+  -webkit-backdrop-filter: var(--glass-blur-light);
+  backdrop-filter: var(--glass-blur-light);
+  border-color: var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
+}
+
+/* —— 备忘录侧栏：比主区略深的玻璃层次 —— */
+.notes-sidebar {
+  background: rgba(255,255,255,.035);
+  border-right-color: var(--glass-border);
+}
+
+/* —— 条目卡片：轻半透明 + 顶部高光，不再叠加 blur（控制合成开销） —— */
+.site-card, .rec-item, .bm-item,
+.office-doc, .office-app, .office-shot,
+.note-item, .sort-item, .sys-entry {
+  background: var(--glass-card);
+  border-color: var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+.site-card:hover, .rec-item:hover, .bm-item:hover,
+.office-doc:hover, .office-app:hover, .office-shot:hover,
+.note-item:hover, .sort-item:hover, .sys-entry:hover,
+.hub-pop-item:hover, .hub-pop-add:hover {
+  background: var(--glass-card-hover);
+  border-color: var(--glass-border-blue);
+}
+
+/* —— 主界面应用 / 合集卡片：封面为图，hover 时垫玻璃衬底 —— */
+.card:hover { background: var(--glass-card); border-color: var(--glass-border-blue); }
+
+/* —— 输入控件：与玻璃表面统一的半透明衬底 —— */
+.modal-box input[type="text"], .modal-box input[type="number"],
+.modal-box input[type="date"], .modal-box textarea, .modal-box select,
+.wall-url-input, .office-search-row input, .office-doc-inline input,
+.office-doc-inline .sw-dir-row input {
+  background: rgba(255,255,255,.06);
+}
+
+/* —— 选中 / 激活条目：顶部高光打底 + PS5 蓝辉光描边与轻投影 —— */
+.card.selected,
+.site-card.open, .bm-item.open,
+.note-item.active, .sort-item.active {
+  box-shadow: inset 0 1px 0 var(--glass-hi),
+              0 0 0 1px var(--accent-border),
+              0 10px 26px rgba(59,130,246,.18);
+}
+
+/* ============================================================
+   九界面分风格覆写层 · 第三轮（整页翻色：外壳 / 标签 / 控件一致）
+   手段：在弹窗作用域内重定义令牌，基础控件与内联 var() 一并跟随；
+   另补条目材质、装饰素材与选中辉光。布局 / 间距 / 交互逻辑不变。
+   回退方式：删除本块即回到深色玻璃基底。
+   ============================================================ */
+
+/* ---------- 1. 应用卡片 · 二次元黑金 ---------- */
+.carousel .card {
+  border-color:rgba(212,175,95,.3);
+  background:rgba(18,15,10,.55);
+  border-radius:16px;
+  transition:transform .18s cubic-bezier(.2,.8,.3,1), border-color var(--t-fast),
+             box-shadow var(--t-fast), background var(--t-fast);
+}
+.carousel .card-cover { border-radius:15px; background-color:#17130c; color:#e8c48f; }
+.carousel .card:hover, .card:hover {
+  transform:translateY(-4px);
+  background:rgba(18,15,10,.7);
+  border-color:rgba(212,175,95,.55);
+  box-shadow:0 12px 28px rgba(0,0,0,.5), 0 0 16px rgba(212,175,95,.18);
+}
+.carousel .card.selected, .card.selected {
+  transform:translateY(-5px) scale(1.04);
+  border-color:rgba(230,196,120,.85);
+  box-shadow:0 16px 36px rgba(0,0,0,.6),
+             0 0 0 1.5px rgba(230,196,120,.7),
+             0 0 28px rgba(212,175,95,.38);
+}
+.carousel .card.add-card { border-radius:16px; background:rgba(212,175,95,.06); border:2px dashed rgba(212,175,95,.4); color:#e8c48f; }
+.carousel .card.add-card:hover { border-color:rgba(230,196,120,.7); background:rgba(212,175,95,.12); }
+
+/* ---------- 2. 办公区 · 机械未来风 ---------- */
+#officeModal {
+  --modal:#12181d;
+  --surface-1:rgba(120,170,190,.08);
+  --surface-2:rgba(120,170,190,.13);
+  --surface-3:rgba(120,170,190,.2);
+  --border:rgba(120,180,200,.24);
+  --border-strong:rgba(120,180,200,.42);
+  --text-1:#e6f1f5;
+  --text-2:rgba(230,241,245,.68);
+  --text-3:rgba(180,205,215,.48);
+  --accent:#38bdf8;
+  --accent-soft:#7dd3fc;
+  --accent-tint:rgba(56,189,248,.16);
+  --accent-tint-soft:rgba(56,189,248,.1);
+  --accent-border:rgba(56,189,248,.5);
+  --glass-card:rgba(120,170,190,.1);
+  --glass-card-hover:rgba(120,170,190,.16);
+  --glass-border:rgba(120,180,200,.22);
+  --glass-border-blue:rgba(56,189,248,.3);
+  --glass-hi:rgba(230,241,245,.1);
+  --glass-panel:rgba(18,24,29,.92);
+  --glass-panel-strong:rgba(13,18,22,.94);
+  --focus-ring:0 0 0 2px rgba(56,189,248,.28);
+  --focus-inset:inset 0 0 0 1px rgba(56,189,248,.35);
+  color:var(--text-1);
+}
+#officeModal .modal-box {
+  position:relative;
+  background:linear-gradient(160deg,#161e24,#10151a),
+             linear-gradient(rgba(120,180,200,.06) 1px,transparent 1px),
+             linear-gradient(90deg,rgba(120,180,200,.06) 1px,transparent 1px);
+  background-size:auto, 28px 28px, 28px 28px;
+  border-color:rgba(120,180,200,.3);
+}
+/* 蓝紫双色顶饰线：钢青→蓝紫→钢青 */
+#officeModal .modal-box::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg, rgba(56,189,248,.75), rgba(129,140,248,.6), rgba(56,189,248,.75));
+  pointer-events:none;
+}
+/* 右上文档角饰 */
+#officeModal .modal-box::after {
+  content:''; position:absolute; top:10px; right:14px; width:84px; height:84px;
+  background:url("/static/theme/office-corner.svg") top right/contain no-repeat;
+  opacity:.85; pointer-events:none;
+}
+#officeModal .office-doc,
+#officeModal .office-app {
+  background:rgba(120,170,190,.09);
+  border-color:rgba(120,180,200,.28);
+  border-radius:10px;
+  box-shadow:0 2px 10px rgba(0,0,0,.3), inset 0 1px 0 rgba(230,241,245,.06);
+}
+#officeModal .office-doc:hover,
+#officeModal .office-app:hover {
+  background:rgba(120,170,190,.15);
+  border-color:rgba(129,140,248,.5);
+  box-shadow:0 4px 14px rgba(0,0,0,.34), 0 0 14px rgba(96,130,248,.14);
+}
+#officeModal .od-icon,
+#officeModal .oa-cover {
+  background:rgba(120,170,190,.1);
+  border:1px solid rgba(129,140,248,.28);
+}
+#officeModal .office-shot {
+  background:rgba(120,170,190,.07);
+  border-color:rgba(120,180,200,.28);
+  box-shadow:0 2px 10px rgba(0,0,0,.3), inset 0 1px 0 rgba(230,241,245,.06);
+}
+#officeModal .office-shot:hover { border-color:rgba(56,189,248,.45); }
+#officeModal .office-search-row input,
+#officeModal .office-doc-inline input {
+  background:rgba(8,13,17,.7);
+  border-color:rgba(120,180,200,.3);
+  color:var(--text-1);
+}
+#officeModal .btn.ghost { background:rgba(120,170,190,.1); border-color:rgba(120,180,200,.3); color:var(--text-1); }
+#officeModal .btn.primary { background:#38bdf8; border-color:#38bdf8; color:#0c1a22; }
+#officeModal .office-sec-title { color:var(--text-1); }
+
+/* ---------- 2b. AI 工作台 · 机械未来风 ---------- */
+#aiPanel {
+  --modal:#12181d;
+  --surface-1:rgba(120,170,190,.08);
+  --border:rgba(120,180,200,.24);
+  --text-1:#e6f1f5;
+  --text-2:rgba(230,241,245,.68);
+  --text-3:rgba(180,205,215,.48);
+  --accent:#38bdf8;
+  --accent-border:rgba(56,189,248,.5);
+  --glass-card:rgba(120,170,190,.1);
+  --glass-card-hover:rgba(120,170,190,.16);
+  --glass-border:rgba(120,180,200,.22);
+  --glass-border-blue:rgba(56,189,248,.3);
+  --glass-hi:rgba(230,241,245,.1);
+  background:#12181d;
+  border-color:rgba(120,180,200,.3);
+  color:var(--text-1);
+}
+#aiPanel .ai-head { border-bottom-color:rgba(120,180,200,.24); background:rgba(120,170,190,.06); }
+/* 蓝紫双色顶饰线 */
+#aiPanel::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px; z-index:2;
+  background:linear-gradient(90deg, rgba(56,189,248,.75), rgba(129,140,248,.6), rgba(56,189,248,.75));
+  pointer-events:none;
+}
+/* 右上芯片电路角饰 */
+#aiPanel::after {
+  content:''; position:absolute; top:12px; right:16px; width:80px; height:80px; z-index:2;
+  background:url("/static/theme/ai-corner.svg") top right/contain no-repeat;
+  opacity:.85; pointer-events:none;
+}
+#aiPanel .ai-note { color:var(--text-3); border-top-color:rgba(120,180,200,.2); background:#12181d; }
+#aiPanel .btn.ghost { background:rgba(120,170,190,.1); border-color:rgba(120,180,200,.3); color:var(--text-1); }
+#aiPanel .ai-tabs .tab.active { background:rgba(56,189,248,.16); color:#e6f1f5; border-color:rgba(129,140,248,.55); }
+
+/* ---------- 3. AI 备忘录 · 棕色笔记本 ---------- */
+#notesModal {
+  --modal:#2b1f16;
+  --surface-1:rgba(196,154,102,.12);
+  --surface-2:rgba(196,154,102,.18);
+  --surface-3:rgba(196,154,102,.26);
+  --border:rgba(196,154,102,.24);
+  --border-strong:rgba(196,154,102,.4);
+  --text-1:#f1e3c8;
+  --text-2:rgba(241,227,200,.72);
+  --text-3:rgba(241,227,200,.5);
+  --accent:#c88a4a;
+  --accent-soft:#e8c48f;
+  --accent-tint:rgba(200,138,74,.18);
+  --accent-tint-soft:rgba(200,138,74,.1);
+  --accent-border:rgba(200,138,74,.5);
+  --glass-card:rgba(196,154,102,.1);
+  --glass-card-hover:rgba(196,154,102,.16);
+  --scroll-thumb:rgba(196,154,102,.32);
+  --focus-ring:0 0 0 2px rgba(200,138,74,.3);
+  --focus-inset:inset 0 0 0 1px rgba(200,138,74,.35);
+  color:var(--text-1);
+}
+#notesModal .notes-box {
+  position:relative;
+  background:linear-gradient(160deg,#33241a,#241a12);
+  border-color:rgba(196,154,102,.32);
+  box-shadow:0 18px 48px rgba(0,0,0,.5), inset 0 1px 0 rgba(241,227,200,.1);
+}
+/* 棕→砖红暖双色顶饰线 */
+#notesModal .notes-box::after {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px; z-index:2;
+  background:linear-gradient(90deg, rgba(200,138,74,.7), rgba(154,75,58,.55), rgba(200,138,74,.7));
+  pointer-events:none;
+}
+/* 装订孔：左缘一列圆孔（笔记本装订语汇，非单侧色条） */
+#notesModal .notes-box::before {
+  content:""; position:absolute; left:8px; top:20px; bottom:20px; width:10px; z-index:1; pointer-events:none;
+  background-image:radial-gradient(circle,#170f0a 2.4px, rgba(196,154,102,.28) 2.6px, transparent 3.4px);
+  background-size:10px 34px; background-repeat:repeat-y;
+}
+#notesModal .notes-sidebar {
+  background:rgba(20,14,9,.55);
+  border-right-color:rgba(196,154,102,.24);
+}
+#notesModal .notes-side-title { color:var(--text-1); }
+#notesModal .notes-list {
+  display:flex; flex-direction:column; gap:10px; padding:14px 14px 14px 24px;
+}
+#notesModal .note-item {
+  background:rgba(241,227,200,.08);
+  border:1px solid rgba(196,154,102,.22);
+  border-radius:12px;
+  padding:11px 13px;
+  box-shadow:0 4px 14px rgba(0,0,0,.28), inset 0 1px 0 rgba(241,227,200,.08);
+}
+#notesModal .note-item:hover {
+  background:rgba(241,227,200,.14);
+  border-color:rgba(200,138,74,.4);
+  transform:translateY(-1px);
+}
+#notesModal .note-item.active {
+  background:rgba(200,138,74,.2);
+  border-color:rgba(200,138,74,.5);
+  box-shadow:inset 0 1px 0 rgba(241,227,200,.1), 0 8px 20px rgba(0,0,0,.3);
+}
+#notesModal .note-item.pinned { background:var(--warn-tint); border-color:var(--warn-border); }
+/* 内页：翻开的米黄纸张，深棕字（覆盖内联 var() 衬底） */
+#notesModal .note-content {
+  background-color:#f2e6cc !important;
+  background-image:url("/static/theme/paper-lines.svg");
+  background-size:24px 28px;
+  border-color:rgba(122,90,52,.35) !important;
+  color:#33261a;
+}
+#notesModal .note-content::placeholder { color:rgba(51,38,26,.5); }
+#notesModal .note-content code { background:rgba(122,90,52,.12); border-color:rgba(122,90,52,.25); color:#33261a; }
+#notesModal .translate-result { background:#e8d9b8; }
+#notesModal .tr-head { color:#5b4632; border-bottom-color:rgba(122,90,52,.25); }
+#notesModal .tr-body { color:#33261a; }
+#notesModal .note-status { color:var(--text-3); border-top-color:rgba(196,154,102,.2); }
+#notesModal .notes-toolbar { border-bottom-color:rgba(196,154,102,.2); }
+#notesModal .note-name-input,
+#notesModal #targetLang { color:var(--text-1); background:rgba(196,154,102,.1); border-color:rgba(196,154,102,.24); }
+#notesModal .btn.ghost { background:rgba(196,154,102,.1); border-color:rgba(196,154,102,.3); color:var(--text-1); }
+#notesModal .btn.ghost:hover { background:rgba(196,154,102,.18); border-color:rgba(200,138,74,.45); }
+#notesModal .btn.primary { background:#c88a4a; border-color:#c88a4a; color:#2b1f16; }
+#notesModal .btn.primary:hover { background:#d69a5a; }
+#notesModal .note-name-input:focus, #notesModal #targetLang:focus { border-color:var(--accent); box-shadow:var(--focus-ring); }
+
+/* 批注浮层：与备忘录共享棕色笔记本 */
+#anchorModal {
+  --modal:#2b1f16;
+  --surface-1:rgba(196,154,102,.12);
+  --surface-2:rgba(196,154,102,.18);
+  --surface-3:rgba(196,154,102,.26);
+  --border:rgba(196,154,102,.24);
+  --border-strong:rgba(196,154,102,.4);
+  --text-1:#f1e3c8;
+  --text-2:rgba(241,227,200,.72);
+  --text-3:rgba(241,227,200,.5);
+  --accent:#c88a4a;
+  --accent-soft:#e8c48f;
+  --accent-tint:rgba(200,138,74,.18);
+  --accent-border:rgba(200,138,74,.5);
+  --focus-ring:0 0 0 2px rgba(200,138,74,.3);
+  color:var(--text-1);
+}
+#anchorModal .modal-box {
+  background:linear-gradient(160deg,#33241a,#241a12);
+  border-color:rgba(196,154,102,.32);
+}
+#anchorModal h2 { color:#f1e3c8; }
+#anchorModal .note-content {
+  background-color:#f2e6cc !important;
+  background-image:url("/static/theme/paper-lines.svg");
+  background-size:24px 28px;
+  border-color:rgba(122,90,52,.35) !important;
+  color:#33261a;
+}
+#anchorModal .btn.ghost { background:rgba(196,154,102,.1); border-color:rgba(196,154,102,.3); color:var(--text-1); }
+#anchorModal .btn.primary { background:#c88a4a; border-color:#c88a4a; color:#2b1f16; }
+
+/* ---------- 4. 桌宠合集 · 可爱温暖动物风 ---------- */
+#hubPop[data-hub-id="pet"] {
+  --text-1:#f6dcc4;
+  --text-2:rgba(246,220,196,.72);
+  --text-3:rgba(240,185,138,.6);
+  --surface-1:rgba(240,185,138,.1);
+  --surface-2:rgba(240,185,138,.16);
+  --border:rgba(240,185,138,.26);
+  --border-strong:rgba(240,185,138,.42);
+  --accent:#f0b98a;
+  color:var(--text-1);
+  position:relative;
+  background:rgba(46,32,24,.82);
+  border-color:rgba(240,185,138,.36);
+  border-radius:18px;
+}
+/* 橙→柔粉双色顶饰线 */
+#hubPop[data-hub-id="pet"]::before {
+  content:''; position:absolute; top:0; left:18px; right:18px; height:2px;
+  background:linear-gradient(90deg, rgba(240,185,138,.7), rgba(244,169,160,.55), rgba(240,185,138,.7));
+  border-radius:2px; pointer-events:none;
+}
+#hubPop[data-hub-id="pet"] .hp-cover {
+  background:rgba(146,104,72,.32);
+  border:1px solid rgba(240,185,138,.22);
+  border-radius:14px;
+  color:#f3e2cf;
+  box-shadow:0 4px 12px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.1);
+}
+#hubPop[data-hub-id="pet"] .hp-label { color:#f6dcc4; }
+#hubPop[data-hub-id="pet"] .hub-pop-item:hover { background:rgba(240,185,138,.16); }
+#hubPop[data-hub-id="pet"] .hub-pop-empty { color:#e8c9ac; }
+#hubPop[data-hub-id="pet"] .hub-pop-empty::before {
+  content:""; display:block; width:34px; height:34px; margin:0 auto 8px;
+  background:url("/static/theme/paw.svg") center/contain no-repeat; opacity:.8;
+}
+
+/* ---------- 5. 便利贴合集 · 便签纸条质感 ---------- */
+#hubPop[data-hub-id="notes"] {
+  --text-1:#f3e2b0;
+  --text-2:rgba(243,226,176,.72);
+  --text-3:rgba(232,207,143,.6);
+  --surface-1:rgba(250,231,161,.12);
+  --surface-2:rgba(250,231,161,.18);
+  --border:rgba(232,207,143,.28);
+  --border-strong:rgba(232,207,143,.44);
+  --accent:#e8cf8f;
+  color:var(--text-1);
+  position:relative;
+  background:rgba(38,33,22,.8);
+  border-color:rgba(232,207,143,.34);
+  border-radius:14px;
+}
+/* 米黄→草绿双色顶饰线 */
+#hubPop[data-hub-id="notes"]::before {
+  content:''; position:absolute; top:0; left:14px; right:14px; height:2px;
+  background:linear-gradient(90deg, rgba(232,207,143,.7), rgba(156,201,107,.55), rgba(232,207,143,.7));
+  border-radius:2px; pointer-events:none;
+}
+#hubPop[data-hub-id="notes"] .hub-pop-item {
+  position:relative;
+  background:rgba(250,231,161,.16);
+  border:1px solid rgba(232,207,143,.28);
+  border-radius:10px;
+  padding:8px 2px;
+}
+#hubPop[data-hub-id="notes"] .hub-pop-item::before {
+  content:""; position:absolute; top:-5px; left:50%; transform:translateX(-50%);
+  width:38px; height:11px;
+  background:url("/static/theme/sticky-tape.svg") center/contain no-repeat;
+}
+#hubPop[data-hub-id="notes"] .hp-cover {
+  background:rgba(250,231,161,.2);
+  border:1px solid rgba(232,207,143,.2);
+  border-radius:8px;
+}
+#hubPop[data-hub-id="notes"] .hp-label { color:#f3e2b0; }
+#hubPop[data-hub-id="notes"] .hub-pop-item:hover { background:rgba(250,231,161,.26); border-color:rgba(156,201,107,.5); }
+#hubPop[data-hub-id="notes"] .hub-pop-empty { color:#d9c78f; }
+
+/* ---------- 6. 网页 · 黑金雅典（整页翻色） ---------- */
+#menuModal {
+  --surface-1:rgba(212,175,95,.07);
+  --surface-2:rgba(212,175,95,.12);
+  --surface-3:rgba(212,175,95,.18);
+  --border:rgba(212,175,95,.26);
+  --border-strong:rgba(212,175,95,.48);
+  --text-1:#f3e9d2;
+  --text-2:rgba(243,233,210,.72);
+  --text-3:rgba(212,175,95,.6);
+  --accent:#d4af5f;
+  --accent-strong:#b8913f;
+  --accent-soft:#f3e2b0;
+  --accent-tint:rgba(212,175,95,.16);
+  --accent-tint-soft:rgba(212,175,95,.1);
+  --accent-tint-strong:rgba(212,175,95,.3);
+  --accent-border:rgba(212,175,95,.55);
+  --glass-panel:rgba(11,10,14,.92);
+  --glass-border:rgba(212,175,95,.4);
+  --glass-hi:rgba(232,207,143,.12);
+  --glass-card:rgba(212,175,95,.08);
+  --glass-card-hover:rgba(212,175,95,.14);
+  --modal:#17130a;
+  --scroll-thumb:rgba(212,175,95,.3);
+  --focus-ring:0 0 0 2px rgba(212,175,95,.28);
+  --focus-inset:inset 0 0 0 1px rgba(212,175,95,.35);
+  color:var(--text-1);
+}
+#menuModal .modal-box {
+  position:relative;
+  background:rgba(11,10,14,.92);
+  border-color:rgba(212,175,95,.45);
+  box-shadow:0 18px 48px rgba(0,0,0,.6), inset 0 1px 0 rgba(232,207,143,.14);
+}
+#menuModal .modal-box::after {
+  content:""; position:absolute; top:10px; right:14px; width:88px; height:88px;
+  background:url("/static/theme/gold-corner.svg") top right/contain no-repeat;
+  opacity:.85; pointer-events:none;
+}
+#menuModal .menu-main-tab.active,
+#menuModal .mine-tab.active {
+  background:rgba(212,175,95,.18);
+  border-color:rgba(212,175,95,.5);
+  color:#f3e2b0;
+}
+#menuModal .cat-select {
+  background:rgba(0,0,0,.4);
+  border-color:rgba(212,175,95,.34);
+  color:var(--text-1);
+}
+#menuModal .cat-select option { background:#17130a; }
+#menuModal .sw-search-input,
+#menuModal input[type="text"] {
+  background:rgba(0,0,0,.4);
+  border-color:rgba(212,175,95,.3);
+  color:var(--text-1);
+}
+#menuModal .btn.ghost {
+  background:rgba(212,175,95,.08);
+  border-color:rgba(212,175,95,.34);
+  color:var(--text-1);
+}
+#menuModal .btn.ghost:hover { background:rgba(212,175,95,.18); border-color:rgba(212,175,95,.5); }
+#menuModal .hint { color:var(--text-3); }
+#menuModal .rec-item {
+  background:rgba(13,12,16,.86);
+  border-color:rgba(212,175,95,.3);
+  border-radius:10px;
+}
+#menuModal .rec-item:hover,
+#menuModal .rec-item.open {
+  background:rgba(212,175,95,.12);
+  border-color:rgba(212,175,95,.55);
+}
+#menuModal .rec-icon {
+  background:#8a6a2f !important;
+  border:1px solid rgba(212,175,95,.4);
+  color:#f3e2b0;
+}
+#menuModal .rec-arrow { color:#d4af5f; }
+
+#webviewPanel {
+  --border:rgba(212,175,95,.3);
+  --border-strong:rgba(212,175,95,.5);
+  --text-1:#f3e9d2;
+  --text-2:rgba(243,233,210,.72);
+  --text-3:rgba(212,175,95,.6);
+  --surface-1:rgba(212,175,95,.08);
+  --surface-2:rgba(212,175,95,.12);
+  --surface-3:rgba(212,175,95,.18);
+  --accent:#d4af5f;
+  --accent-strong:#b8913f;
+  --accent-soft:#f3e2b0;
+  --accent-tint:rgba(212,175,95,.16);
+  --accent-tint-soft:rgba(212,175,95,.1);
+  --accent-tint-strong:rgba(212,175,95,.3);
+  --accent-border:rgba(212,175,95,.55);
+  --modal:#17130a;
+  --scroll-thumb:rgba(212,175,95,.3);
+  color:var(--text-1);
+  position:relative;
+  background:rgba(8,8,11,.92);
+  border-color:rgba(212,175,95,.5);
+  border-radius:16px;
+  box-shadow:0 18px 48px rgba(0,0,0,.6), inset 0 1px 0 rgba(232,207,143,.14);
+}
+#webviewPanel::after {
+  content:""; position:absolute; top:10px; right:12px; width:88px; height:88px;
+  background:url("/static/theme/gold-corner.svg") top right/contain no-repeat;
+  opacity:.9; pointer-events:none;
+}
+#webviewPanel .wv-head { background:rgba(212,175,95,.1); border-bottom-color:rgba(212,175,95,.45); }
+#webviewPanel .wv-address-row { background:rgba(0,0,0,.4); border-bottom-color:rgba(212,175,95,.34); }
+#webviewPanel .wv-address-icon { color:#e8cf8f; }
+#webviewPanel .btn.ghost {
+  background:rgba(212,175,95,.08);
+  border-color:rgba(212,175,95,.34);
+  color:var(--text-1);
+}
+#webviewPanel .btn.ghost:hover { background:rgba(212,175,95,.18); border-color:rgba(212,175,95,.5); }
+#webviewPanel .wv-nav-btn { background:rgba(212,175,95,.08); border-color:rgba(212,175,95,.3); color:var(--text-1); }
+#webviewPanel .wv-nav-btn.primary { background:#8a6a2f; border-color:#8a6a2f; color:#f3e2b0; }
+#webviewPanel .wv-nav-btn.primary:hover { background:#9a7a3f; border-color:#9a7a3f; }
+#webviewPanel .ai-note { color:var(--text-3); border-top-color:rgba(212,175,95,.24); }
+
+/* ---------- 7. 设置弹窗 · 霓虹电竞（全 tab 常驻） ---------- */
+/* 外壳层：设置弹窗所有标签页统一霓虹深紫黑，内嵌文件夹跟随 */
+#settingsModal {
+  --surface-1:rgba(34,211,238,.07);
+  --surface-2:rgba(34,211,238,.12);
+  --surface-3:rgba(34,211,238,.18);
+  --border:rgba(34,211,238,.28);
+  --border-strong:rgba(34,211,238,.5);
+  --text-1:#e8f6ff;
+  --text-2:rgba(232,246,255,.72);
+  --text-3:rgba(150,210,230,.55);
+  --accent:#22d3ee;
+  --accent-strong:#0891b2;
+  --accent-soft:#a5f3fc;
+  --accent-tint:rgba(34,211,238,.16);
+  --accent-tint-soft:rgba(34,211,238,.1);
+  --accent-tint-strong:rgba(34,211,238,.28);
+  --accent-border:rgba(34,211,238,.55);
+  --glass-card:rgba(34,211,238,.08);
+  --glass-card-hover:rgba(34,211,238,.14);
+  --glass-border:rgba(34,211,238,.22);
+  --glass-border-blue:rgba(34,211,238,.32);
+  --glass-hi:rgba(232,246,255,.1);
+  --glass-panel:rgba(9,12,20,.92);
+  --glass-panel-strong:rgba(6,9,15,.94);
+  --modal:#090c14;
+  --scroll-thumb:rgba(34,211,238,.3);
+  --focus-ring:0 0 0 2px rgba(34,211,238,.28);
+  --focus-inset:inset 0 0 0 1px rgba(34,211,238,.35);
+  color:var(--text-1);
+}
+#settingsModal .modal-box {
+  position:relative;
+  background-color:rgba(9,12,20,.92);
+  background-image:url("/static/theme/neon-grid.svg");
+  background-size:48px 48px;
+  border-color:rgba(34,211,238,.35);
+  color:var(--text-1);
+  box-shadow:0 18px 48px rgba(0,0,0,.5), inset 0 1px 0 rgba(34,211,238,.12);
+}
+/* 青→蓝紫双色顶饰线 */
+#settingsModal .modal-box::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg, rgba(34,211,238,.75), rgba(139,92,246,.6), rgba(34,211,238,.75));
+  pointer-events:none;
+}
+#settingsModal h2 { color:var(--text-1); }
+#settingsModal .tabs .tab {
+  background:rgba(34,211,238,.06);
+  border:1px solid rgba(34,211,238,.22);
+  color:var(--text-2);
+}
+#settingsModal .tabs .tab.active {
+  background:rgba(34,211,238,.2);
+  border-color:rgba(139,92,246,.55);
+  color:#e8f6ff;
+  box-shadow:0 0 12px rgba(34,211,238,.3), inset 0 -2px 0 rgba(139,92,246,.6);
+}
+/* 全 tab 控件：输入 / 表格 / 排序条目 / 图标切换盒跟随霓虹 */
+#settingsModal .modal-box input[type="text"],
+#settingsModal .modal-box input[type="number"],
+#settingsModal .modal-box input[type="date"],
+#settingsModal .sw-search-input,
+#settingsModal .wall-url-input {
+  background:rgba(6,10,18,.7);
+  border-color:rgba(34,211,238,.28);
+  color:var(--text-1);
+}
+#settingsModal .modal-box input:focus { border-color:var(--accent); box-shadow:var(--focus-ring); }
+#settingsModal .modal-box label { color:var(--text-2); }
+#settingsModal .api-log-table th,
+#settingsModal .api-log-table td { border-bottom-color:var(--border); }
+#settingsModal .api-log-table th { color:var(--text-3); }
+#settingsModal .icon-switch-box { background:var(--surface-1); border-color:var(--border); }
+#settingsModal .sortable li { background:var(--surface-1); border-color:var(--border); color:var(--text-1); }
+#settingsModal input[type="checkbox"],
+#settingsModal input[type="range"] { accent-color:#22d3ee; }
+#tab-wallpaper {
+  --surface-1:rgba(34,211,238,.07);
+  --surface-2:rgba(34,211,238,.12);
+  --surface-3:rgba(34,211,238,.18);
+  --border:rgba(34,211,238,.28);
+  --border-strong:rgba(34,211,238,.5);
+  --text-1:#e8f6ff;
+  --text-2:rgba(232,246,255,.72);
+  --text-3:rgba(150,210,230,.55);
+  --accent:#22d3ee;
+  --accent-strong:#0891b2;
+  --accent-soft:#a5f3fc;
+  --accent-tint:rgba(34,211,238,.16);
+  --accent-tint-soft:rgba(34,211,238,.1);
+  --accent-tint-strong:rgba(34,211,238,.28);
+  --accent-border:rgba(34,211,238,.55);
+  --glass-card:rgba(34,211,238,.08);
+  --glass-card-hover:rgba(34,211,238,.14);
+  --scroll-thumb:rgba(34,211,238,.3);
+  --focus-ring:0 0 0 2px rgba(34,211,238,.28);
+  --focus-inset:inset 0 0 0 1px rgba(34,211,238,.35);
+  color:var(--text-1);
+  background-color:rgba(9,12,20,.9);
+  background-image:url("/static/theme/neon-grid.svg");
+  background-size:48px 48px;
+  border-radius:var(--r-lg);
+}
+#tab-wallpaper .wall-tab.active,
+#tab-wallpaper .mode-btn.active,
+#tab-wallpaper .import-mode.active {
+  background:rgba(34,211,238,.2);
+  color:#e8f6ff;
+  border-color:rgba(139,92,246,.55);
+  box-shadow:0 0 12px rgba(34,211,238,.3), inset 0 -2px 0 rgba(139,92,246,.6);
+}
+#tab-wallpaper .wall-tab {
+  background:rgba(34,211,238,.06);
+  border-color:rgba(34,211,238,.26);
+}
+#tab-wallpaper .wall-btn,
+#tab-wallpaper .wall-tool-btn {
+  background:rgba(34,211,238,.08);
+  border-color:rgba(34,211,238,.3);
+  color:var(--text-1);
+}
+#tab-wallpaper .wall-btn:hover,
+#tab-wallpaper .wall-tool-btn:hover {
+  background:rgba(34,211,238,.16);
+  border-color:rgba(34,211,238,.5);
+}
+#tab-wallpaper .wall-url-input,
+#tab-wallpaper .sw-search-input {
+  background:rgba(6,10,18,.8);
+  border-color:rgba(34,211,238,.32);
+  color:var(--text-1);
+}
+#tab-wallpaper .sort-item {
+  background:rgba(13,19,30,.92);
+  border-color:rgba(34,211,238,.5);
+  border-radius:10px;
+}
+#tab-wallpaper .sort-item:hover {
+  background:rgba(34,211,238,.12);
+  border-color:rgba(34,211,238,.6);
+  box-shadow:0 4px 14px rgba(0,0,0,.3), 0 0 16px rgba(34,211,238,.28);
+}
+#tab-wallpaper .sort-item.active {
+  background:rgba(167,139,250,.16);
+  border-color:rgba(167,139,250,.65);
+  box-shadow:0 6px 18px rgba(0,0,0,.3), 0 0 20px rgba(167,139,250,.32),
+              inset 0 1px 0 rgba(255,255,255,.08);
+}
+#tab-wallpaper .mini-cover { border:1px solid rgba(34,211,238,.36); }
+#tab-wallpaper .import-panel,
+#tab-wallpaper .mpkg-box,
+#tab-wallpaper .group-editor,
+#tab-wallpaper .wall-sound-row {
+  background:rgba(10,16,26,.72);
+  border-color:rgba(34,211,238,.26);
+}
+#tab-wallpaper .import-modes { background:rgba(6,10,18,.7); }
+#tab-wallpaper .mpkg-drop,
+#tab-wallpaper .wall-video-drop {
+  border:1.5px dashed rgba(34,211,238,.4);
+  color:var(--text-2);
+  background:rgba(6,10,18,.5);
+}
+#tab-wallpaper .mpkg-drop:hover,
+#tab-wallpaper .mpkg-drop.over,
+#tab-wallpaper .wall-video-drop:hover {
+  border-color:rgba(34,211,238,.65);
+  background:rgba(34,211,238,.1);
+  color:var(--text-1);
+}
+#tab-wallpaper .import-tip,
+#tab-wallpaper .hint { color:var(--text-3); }
+#tab-wallpaper .group-editor input {
+  background:rgba(6,10,18,.8);
+  border-color:rgba(34,211,238,.32);
+  color:var(--text-1);
+}
+#tab-wallpaper .toolbar .btn.ghost.tiny,
+#tab-wallpaper .wall-dir-inner {
+  background:rgba(34,211,238,.08);
+  border-color:rgba(34,211,238,.3);
+  color:var(--text-1);
+}
+#tab-wallpaper input[type="checkbox"],
+#tab-wallpaper input[type="range"] { accent-color:#22d3ee; }
+
+/* ---------- 8. 资料中心 · 白金典雅花园 ---------- */
+#profileModal {
+  --text-1:#2c2721;
+  --text-2:#5b5245;
+  --text-3:#8a7f6c;
+  --surface-1:rgba(255,255,255,.55);
+  --surface-2:rgba(255,255,255,.4);
+  --border:rgba(176,141,79,.3);
+  --border-strong:rgba(176,141,79,.45);
+  --accent:#b08d4f;
+  --accent-soft:#8a6a2f;
+  --accent-border:rgba(176,141,79,.45);
+  --focus-ring:0 0 0 2px rgba(176,141,79,.3);
+  --focus-inset:inset 0 0 0 1px rgba(176,141,79,.35);
+}
+#profileModal .modal-box {
+  position:relative;
+  background:rgba(245,242,235,.94);
+  border-color:rgba(176,141,79,.28);
+  color:#2c2721;
+  box-shadow:0 18px 48px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.6);
+  -webkit-backdrop-filter:blur(22px) saturate(140%);
+  backdrop-filter:blur(22px) saturate(140%);
+}
+#profileModal .modal-box::after {
+  content:""; position:absolute; top:10px; right:14px; width:92px; height:92px;
+  background:url("/static/theme/garden-corner.svg") top right/contain no-repeat;
+  opacity:.9; pointer-events:none;
+}
+#profileModal .modal-box::before {
+  content:""; position:absolute; bottom:10px; left:14px; width:92px; height:92px;
+  background:url("/static/theme/pen-book-corner.svg") bottom left/contain no-repeat;
+  opacity:.9; pointer-events:none;
+}
+#profileModal h2 { color:#2c2721; }
+#profileModal h2::after {
+  content:""; display:block; width:40px; height:2px; margin-top:8px;
+  background:#c9a86a; border-radius:2px;
+}
+#profileModal .modal-box label { color:#5b5245; }
+#profileModal .hint { color:#5b5245; }
+#profileModal input[type="text"],
+#profileModal input[type="date"],
+#profileModal input[type="number"],
+#profileModal textarea,
+#profileModal select {
+  background:rgba(255,255,255,.6);
+  border-color:rgba(176,141,79,.3);
+  color:#2c2721;
+}
+#profileModal input::placeholder,
+#profileModal textarea::placeholder { color:#9a907e; }
+#profileModal .avatar.big {
+  border:2px solid rgba(176,141,79,.4);
+  box-shadow:0 0 0 4px rgba(127,169,138,.18), 0 8px 22px rgba(0,0,0,.25);
+}
+#profileModal .btn.ghost {
+  color:#2c2721;
+  border-color:rgba(176,141,79,.35);
+  background:rgba(255,255,255,.45);
+}
+#profileModal .btn.ghost:hover { background:rgba(176,141,79,.12); }
+#profileModal .btn.primary { background:#b08d4f; border-color:#b08d4f; color:#fff; }
+#profileModal .btn.primary:hover { background:#9a7a43; border-color:#9a7a43; }
+
+/* ---------- 9. 整合包中心 · 蓝绿科技风 ---------- */
+#softwareModal {
+  --modal:#12101f;
+  --surface-1:rgba(129,140,248,.09);
+  --surface-2:rgba(129,140,248,.14);
+  --surface-3:rgba(129,140,248,.2);
+  --border:rgba(99,102,241,.28);
+  --border-strong:rgba(99,102,241,.46);
+  --text-1:#ece9fb;
+  --text-2:rgba(236,233,251,.7);
+  --text-3:rgba(176,168,224,.5);
+  --accent:#818cf8;
+  --accent-soft:#c4b5fd;
+  --accent-tint:rgba(129,140,248,.16);
+  --accent-tint-soft:rgba(129,140,248,.1);
+  --accent-border:rgba(129,140,248,.5);
+  --glass-card:rgba(129,140,248,.1);
+  --glass-card-hover:rgba(129,140,248,.16);
+  --glass-border:rgba(99,102,241,.22);
+  --glass-border-blue:rgba(129,140,248,.3);
+  --glass-hi:rgba(236,233,251,.1);
+  --glass-panel:rgba(22,19,43,.92);
+  --glass-panel-strong:rgba(14,12,26,.94);
+  --focus-ring:0 0 0 2px rgba(129,140,248,.28);
+  --focus-inset:inset 0 0 0 1px rgba(129,140,248,.35);
+  color:var(--text-1);
+}
+#softwareModal .modal-box {
+  position:relative;
+  background:linear-gradient(160deg,#19152b,#0d0b17);
+  border-color:rgba(99,102,241,.32);
+}
+#softwareModal .modal-box::after {
+  content:''; position:absolute; top:0; right:0; width:110px; height:110px;
+  background:url("/static/theme/pack-corner.svg") no-repeat top right / contain;
+  opacity:.9; pointer-events:none;
+}
+/* 蓝紫→深靛双色顶饰线 */
+#softwareModal .modal-box::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg, rgba(129,140,248,.75), rgba(99,102,241,.6), rgba(129,140,248,.75));
+  pointer-events:none;
+}
+#softwareList .site-card {
+  background:rgba(129,140,248,.09);
+  border-color:rgba(99,102,241,.28);
+  border-radius:10px;
+  box-shadow:0 2px 8px rgba(0,0,0,.28), inset 0 1px 0 rgba(236,233,251,.06);
+}
+#softwareList .site-card:hover {
+  background:rgba(129,140,248,.16);
+  border-color:rgba(129,140,248,.48);
+  box-shadow:0 6px 16px rgba(0,0,0,.32), 0 0 14px rgba(129,140,248,.14);
+}
+#softwareList .site-card.open {
+  background:rgba(129,140,248,.16);
+  border-color:rgba(129,140,248,.55);
+  box-shadow:inset 0 0 0 1px rgba(129,140,248,.3);
+}
+#softwareList .sc-desc { color:var(--text-2); }
+#softwareModal .btn.ghost { background:rgba(129,140,248,.1); border-color:rgba(99,102,241,.3); color:var(--text-1); }
+#softwareModal .btn.primary { background:#818cf8; border-color:#818cf8; color:#171233; }
+#softwareModal .sw-search-input { background:rgba(13,11,26,.7); border-color:rgba(99,102,241,.3); color:var(--text-1); }
+#softwareModal .free-cat-tabs .tab { background:rgba(129,140,248,.08); border-color:rgba(99,102,241,.26); color:var(--text-2); }
+#softwareModal .free-cat-tabs .tab.active { background:rgba(129,140,248,.18); color:#ece9fb; border-color:rgba(129,140,248,.5); }
+
+/* ---------- 10. 文件浏览弹窗 · 跟随来源页风格 ---------- */
+.fs-modal.fs-theme-neon {
+  --surface-1:rgba(34,211,238,.07);
+  --surface-2:rgba(34,211,238,.12);
+  --surface-3:rgba(34,211,238,.18);
+  --border:rgba(34,211,238,.28);
+  --border-strong:rgba(34,211,238,.5);
+  --text-1:#e8f6ff;
+  --text-2:rgba(232,246,255,.72);
+  --text-3:rgba(150,210,230,.55);
+  --accent:#22d3ee;
+  --accent-soft:#a5f3fc;
+  --accent-tint:rgba(34,211,238,.16);
+  --accent-tint-soft:rgba(34,211,238,.1);
+  --accent-border:rgba(34,211,238,.55);
+  --modal:#090c14;
+  --focus-ring:0 0 0 2px rgba(34,211,238,.28);
+  --focus-inset:inset 0 0 0 1px rgba(34,211,238,.35);
+  color:var(--text-1);
+}
+.fs-modal.fs-theme-neon .modal-box {
+  background-color:rgba(9,12,20,.92);
+  background-image:url("/static/theme/neon-grid.svg");
+  background-size:48px 48px;
+  border-color:rgba(34,211,238,.35);
+  color:var(--text-1);
+}
+.fs-modal.fs-theme-neon .fs-side-list li,
+.fs-modal.fs-theme-neon .fs-dir-chip,
+.fs-modal.fs-theme-neon .fs-file {
+  background:rgba(13,19,30,.85);
+  border-color:rgba(34,211,238,.3);
+  color:var(--text-1);
+}
+.fs-modal.fs-theme-neon .fs-side-list li:hover,
+.fs-modal.fs-theme-neon .fs-dir-chip:hover,
+.fs-modal.fs-theme-neon .fs-file:hover {
+  background:rgba(34,211,238,.12);
+  border-color:rgba(34,211,238,.5);
+}
+.fs-modal.fs-theme-neon .fs-file.selected { border-color:var(--accent); }
+.fs-modal.fs-theme-neon .fs-filter,
+.fs-modal.fs-theme-neon .fs-path {
+  background:rgba(6,10,18,.8);
+  border-color:rgba(34,211,238,.32);
+  color:var(--text-1);
+}
+.fs-modal.fs-theme-neon .fs-crumb.clickable { color:var(--accent-soft); }
+
+.fs-modal.fs-theme-garden {
+  --text-1:#2c2721;
+  --text-2:#5b5245;
+  --text-3:#8a7f6c;
+  --surface-1:rgba(255,255,255,.55);
+  --surface-2:rgba(255,255,255,.4);
+  --surface-3:rgba(255,255,255,.3);
+  --border:rgba(176,141,79,.3);
+  --border-strong:rgba(176,141,79,.45);
+  --accent:#b08d4f;
+  --accent-soft:#8a6a2f;
+  --accent-border:rgba(176,141,79,.45);
+  --modal:#f5f2eb;
+  --focus-ring:0 0 0 2px rgba(176,141,79,.3);
+  --focus-inset:inset 0 0 0 1px rgba(176,141,79,.35);
+  color:var(--text-1);
+}
+.fs-modal.fs-theme-garden .modal-box {
+  background:rgba(245,242,235,.94);
+  border-color:rgba(176,141,79,.28);
+  color:#2c2721;
+}
+.fs-modal.fs-theme-garden .fs-side-list li,
+.fs-modal.fs-theme-garden .fs-dir-chip,
+.fs-modal.fs-theme-garden .fs-file {
+  background:rgba(255,255,255,.55);
+  border-color:rgba(176,141,79,.3);
+  color:#2c2721;
+}
+.fs-modal.fs-theme-garden .fs-side-list li:hover,
+.fs-modal.fs-theme-garden .fs-dir-chip:hover,
+.fs-modal.fs-theme-garden .fs-file:hover { background:rgba(176,141,79,.12); }
+.fs-modal.fs-theme-garden .fs-filter,
+.fs-modal.fs-theme-garden .fs-path {
+  background:rgba(255,255,255,.6);
+  border-color:rgba(176,141,79,.3);
+  color:#2c2721;
+}
+.fs-modal.fs-theme-garden .fs-name { color:#5b5245; }
+
+/* ---------- 11. 音乐库 · 粉紫 DJ 风 ---------- */
+#musicLibModal {
+  --modal:#170f1f;
+  --surface-1:rgba(168,85,247,.1);
+  --surface-2:rgba(168,85,247,.16);
+  --surface-3:rgba(236,72,153,.2);
+  --border:rgba(168,85,247,.28);
+  --border-strong:rgba(192,132,252,.46);
+  --text-1:#f3ecfa;
+  --text-2:rgba(243,236,250,.7);
+  --text-3:rgba(200,170,220,.5);
+  --accent:#a855f7;
+  --accent-soft:#d8b4fe;
+  --accent-tint:rgba(168,85,247,.16);
+  --accent-tint-soft:rgba(168,85,247,.1);
+  --accent-border:rgba(168,85,247,.5);
+  --glass-card:rgba(168,85,247,.1);
+  --glass-card-hover:rgba(168,85,247,.16);
+  --glass-border:rgba(168,85,247,.22);
+  --glass-border-blue:rgba(236,72,153,.3);
+  --glass-hi:rgba(243,236,250,.1);
+  --glass-panel:rgba(23,15,31,.92);
+  --focus-ring:0 0 0 2px rgba(168,85,247,.3);
+  --focus-inset:inset 0 0 0 1px rgba(168,85,247,.35);
+  color:var(--text-1);
+}
+#musicLibModal .modal-box {
+  position:relative;
+  background:linear-gradient(160deg,#1f1330,#150d20);
+  border-color:rgba(168,85,247,.32);
+  overflow:hidden;
+}
+#musicLibModal .modal-box::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg,#a855f7,#ec4899,#a855f7);
+  opacity:.7; pointer-events:none;
+}
+/* 右上声波角饰 */
+#musicLibModal .modal-box::after {
+  content:''; position:absolute; top:10px; right:14px; width:84px; height:84px;
+  background:url("/static/theme/music-corner.svg") top right/contain no-repeat;
+  opacity:.85; pointer-events:none;
+}
+#musicLibModal .ml-now button {
+  background:rgba(168,85,247,.14); border-color:rgba(168,85,247,.35);
+  color:var(--text-1); border-radius:50%;
+}
+#musicLibModal .ml-now button:hover { background:rgba(168,85,247,.26); }
+#musicLibModal .ml-now-title { color:var(--text-1); }
+#musicLibModal .ml-volume-num { color:#d8b4fe; }
+#musicLibModal .music-progress { accent-color:#a855f7; }
+#musicLibModal .ml-drop {
+  border-color:rgba(168,85,247,.4);
+  background:rgba(168,85,247,.06);
+  color:var(--text-2);
+}
+#musicLibModal .ml-drop.over, #musicLibModal .ml-drop.dragover {
+  border-color:#ec4899; background:rgba(236,72,153,.14); color:var(--text-1);
+}
+#musicLibModal .ml-item {
+  background:rgba(168,85,247,.1); border-color:rgba(168,85,247,.26);
+  border-radius:10px;
+}
+#musicLibModal .ml-item:hover { background:rgba(168,85,247,.18); border-color:rgba(192,132,252,.45); }
+#musicLibModal .wall-tab.active, #musicLibModal .mode-btn.active {
+  background:rgba(168,85,247,.22); color:#f3ecfa; border-color:rgba(168,85,247,.5);
+}
+#musicLibModal .btn.ghost { background:rgba(168,85,247,.1); border-color:rgba(168,85,247,.3); color:var(--text-1); }
+#musicLibModal .btn.primary { background:#a855f7; border-color:#a855f7; color:#fff; }
+#musicLibModal select, #musicLibModal input[type="text"], #musicLibModal input[type="number"] {
+  background:rgba(10,6,16,.75); border-color:rgba(168,85,247,.3); color:var(--text-1);
+}
+
+/* ---------- 12. 应用详情弹窗 · 黑金档案风 ---------- */
+#appDetailModal {
+  --modal:#0d0d10;
+  --surface-1:rgba(214,214,222,.06);
+  --surface-2:rgba(214,214,222,.1);
+  --surface-3:rgba(214,214,222,.16);
+  --border:rgba(214,214,222,.18);
+  --border-strong:rgba(214,214,222,.38);
+  --text-1:#ececee;
+  --text-2:rgba(236,236,238,.7);
+  --text-3:rgba(190,190,200,.5);
+  --accent:#d6d6de;
+  --accent-soft:#f0f0f4;
+  --accent-tint:rgba(214,214,222,.14);
+  --accent-tint-soft:rgba(214,214,222,.08);
+  --accent-border:rgba(214,214,222,.46);
+  --glass-card:rgba(214,214,222,.07);
+  --glass-card-hover:rgba(214,214,222,.13);
+  --glass-border:rgba(214,214,222,.18);
+  --glass-border-blue:rgba(214,214,222,.28);
+  --glass-hi:rgba(240,240,244,.08);
+  --glass-panel:rgba(16,16,20,.92);
+  --focus-ring:0 0 0 2px rgba(214,214,222,.24);
+  --focus-inset:inset 0 0 0 1px rgba(214,214,222,.3);
+  color:var(--text-1);
+}
+#appDetailModal .modal-box {
+  position:relative;
+  background-color:#0d0d10;
+  background-image:
+    linear-gradient(90deg, rgba(214,214,222,.6), rgba(120,120,132,.3), rgba(214,214,222,.6)),
+    linear-gradient(rgba(214,214,222,.05) 1px, transparent 1px),
+    linear-gradient(160deg,#131317,#0a0a0d);
+  background-size:100% 2px, 100% 26px, cover;
+  background-position:top left, top left, top left;
+  background-repeat:no-repeat, repeat, no-repeat;
+  border-color:rgba(214,214,222,.22);
+}
+/* 左缘装订孔：黑纸笔记本装订语汇（离散圆孔，非单侧色条） */
+#appDetailModal .modal-box::before {
+  content:""; position:absolute; left:8px; top:20px; bottom:20px; width:10px; z-index:1; pointer-events:none;
+  background-image:radial-gradient(circle,#0a0a0d 2.4px, rgba(214,214,222,.22) 2.6px, transparent 3.4px);
+  background-size:10px 34px; background-repeat:repeat-y;
+}
+/* 右上灰白笔本角饰 */
+#appDetailModal .modal-box::after {
+  content:''; position:absolute; top:10px; right:14px; width:88px; height:88px;
+  background:url("/static/theme/note-book-corner.svg") top right/contain no-repeat;
+  opacity:.85; pointer-events:none;
+}
+#appDetailModal .detail-cover {
+  background-color:#101014;
+  border-color:rgba(214,214,222,.32);
+  box-shadow:0 6px 18px rgba(0,0,0,.4), inset 0 0 0 1px rgba(214,214,222,.12);
+}
+#appDetailModal .detail-header h2 { color:var(--text-1); letter-spacing:.01em; }
+#appDetailModal .detail-path { background:var(--surface-1); border-color:var(--border); color:var(--text-3); }
+#appDetailModal .detail-category-row select { background:rgba(0,0,0,.5); border-color:var(--border-strong); color:var(--text-1); }
+#appDetailModal .detail-category-row select option { background:var(--modal); }
+#appDetailModal .detail-tip { color:var(--text-2); }
+#appDetailModal .btn.ghost { background:rgba(214,214,222,.08); border-color:rgba(214,214,222,.3); color:var(--text-1); }
+#appDetailModal .btn.primary { background:#d6d6de; border-color:#d6d6de; color:#131316; }
+#appDetailModal .sc-dir-icon { color:var(--accent-soft); }
