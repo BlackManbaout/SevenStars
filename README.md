@@ -10,7 +10,9 @@ Windows 桌面「第二桌面」启动器：Electron 透明 overlay 壳窗 + Fla
 SevenStars/
 ├── desktop/                        # 桌面版：Electron 壳 + Flask 后端 + 打包脚本
 │   ├── backend/                   #   【后端权威源码】Flask 应用
-│   │   ├── app.py                 #   路由 / 数据模型 / 路径解析 / ctypes 层级
+│   │   ├── app.py                 #   应用编排入口：路由聚合 / 保留的 data 绑定辅助
+│   │   ├── paths / assets / datastore / documents / software_scan / shell_native / icon_extract / fs_scan / anim_assets / translation / web_utils / core_utils / security / diagnostics.py  # 基础层（单向依赖，不反向 import app）
+│   │   ├── bp_<域>.py              #   按域拆分的 Flask Blueprint（23 个，notes…uploads）
 │   │   ├── diagnostics.py          #   数据与路径体检
 │   │   ├── 诊断报告.cmd
 │   │   ├── templates/index.html
@@ -282,7 +284,7 @@ python desktop\scripts\assemble_clean.py --src "<现有运行包根>" --dst "dis
 
 ### 已知边界（后续迭代项）
 
-- `backend/app.py` 与 `static/app.js` 仍是大体量单文件，本次仅抽离了无副作用的 `security.py`；按模块（路径解析 / 注册表定位 / 窗口层级 / 素材归档 / 前端视图）的彻底拆分需要可运行的回归环境配合，未在本轮强行拆分以免引入崩溃。
+- 后端已按基础层 + 23 个按域 Blueprint 完成模块化拆分（app.py 6545 → 2551 行，路由恒定 129 条，依赖单向无环）；剩余绑 `data` dict / datastore 门面 / Win32 壳态的中高耦合簇（icon、software、wallpapers、uploads 去重、office/netdisk 扫描等）仍留 app，待门面收拢后再拆。`static/app.js` 仍是大体量前端单文件。
 - 安全加固已随本轮重新构建进入后端 `SevenStarsBackend.exe`、`picker_daemon.exe` 与 `app.asar`；Electron 壳 `七星启动器.exe` 沿用旧包二进制，未重新走 electron-builder 打包。产物目前仅通过后端 `--diag` 冒烟，完整 GUI 启动回归尚待在解压后的干净包内实测。
 - `tests/` 目前覆盖安全模块；窗口层级、注册表定位等强 Windows 耦合逻辑尚未补自动化测试。
 
