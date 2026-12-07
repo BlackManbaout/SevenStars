@@ -1938,7 +1938,20 @@ function resetWebviewPanelPos(){
   p.style.left = p.style.top = p.style.width = p.style.height = '';
   p.style.right = p.style.bottom = '';
 }
+// 外部清单站点：交系统默认浏览器打开，不建内嵌 iframe、不进内嵌面板
+async function openInSystemBrowser(url){
+  soundClick();
+  closeModal($('#menuModal')); closeModal($('#softwareModal'));
+  try{
+    const r=await api('/api/open-external',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
+    if(r&&r.ok) return;
+  }catch(e){}
+  await _releaseTopForExternal();
+  window.open(url,'_blank');
+}
+
 function openWebview(url, title, appId) {
+  if(isExternalOnlyUrl(url)){ openInSystemBrowser(url); return; }
   let wv = wvList.find(x => x.url === url);
   if (!wv) {
     wv = { id: uuidv4(), url, title: title || url, appId: appId || null, frame: null };
@@ -5417,6 +5430,12 @@ function normalizeSiteUrl(raw){
   return s;
 }
 function isRemoteUrl(u){ return /^https?:\/\//i.test(u||''); }
+// 禁止第三方内嵌、需直接用系统浏览器打开的站点域名（含其子域）：iframe 直连会被其框架限制/frame-busting 拦成空白
+const EXTERNAL_ONLY_HOSTS = ['bilibili.com'];
+function isExternalOnlyUrl(u){
+  if(!isRemoteUrl(u)) return false;
+  try{ const h=(new URL(u).hostname||'').toLowerCase(); return EXTERNAL_ONLY_HOSTS.some(d=>h===d||h.endsWith('.'+d)); }catch(e){ return false; }
+}
 // 远程图片/视频走本地代理，规避防盗链与 Referer 限制；本地/上传资源原样返回
 function wallSrc(u){ if(isRemoteUrl(u)) return '/api/media-proxy?url='+encodeURIComponent(u); return u; }
 async function pickWallCover(wid){

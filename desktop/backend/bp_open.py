@@ -7,6 +7,7 @@ WE 工坊目录经 fs_scan；不接触 data 层、不反向 import app。
 import os
 import subprocess
 import urllib.parse
+import webbrowser
 
 from flask import Blueprint, request, jsonify
 
@@ -130,5 +131,25 @@ def api_open_repkg_gui():
             pass
         subprocess.Popen([REPKG_GUI], cwd=os.path.dirname(REPKG_GUI))
         return jsonify(ok=True, path=REPKG_GUI)
+    except Exception as e:
+        return jsonify(ok=False, message=str(e))
+
+
+@open_bp.route('/api/open-external', methods=['POST'])
+def api_open_external():
+    """用系统默认浏览器打开远程网址（站点禁止内嵌，不再进内嵌 iframe）。"""
+    body = request.get_json(silent=True) or {}
+    url = (body.get('url') or request.args.get('url') or '').strip()
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+        return jsonify(ok=False, message='无效的网址'), 400
+    try:
+        # 先解除壳置顶并压回底层，避免 TOPMOST 壳盖住系统浏览器窗口
+        try:
+            _apply_bottom()
+        except Exception:
+            pass
+        webbrowser.open(url)
+        return jsonify(ok=True, url=url)
     except Exception as e:
         return jsonify(ok=False, message=str(e))
