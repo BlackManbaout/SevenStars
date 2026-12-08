@@ -6,7 +6,7 @@
 <title>七星启动器</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
-<link rel="stylesheet" href="/static/style.css?v=20261206h22">
+<link rel="stylesheet" href="/static/style.css?v=20261208b6">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <script src="/static/katex/katex.min.js"></script>
@@ -371,6 +371,16 @@
         <button class="btn primary tiny" id="backupExportBtn">📦 导出备份包</button>
         <button class="btn ghost tiny" id="backupImportBtn">📥 导入备份包</button>
         <input type="file" id="backupImportFile" accept=".zip" hidden>
+      </div>
+      <div style="margin-top:20px;padding-top:15px;border-top:1px solid var(--border);">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <label style="cursor:pointer;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="cacheOptCovers" checked> 孤儿封面图标</label>
+          <label style="cursor:pointer;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="cacheOptMemory" checked> 进程内存缓存</label>
+          <label style="cursor:pointer;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="cacheOptBrowser" checked> 网页缓存</label>
+          <button class="btn ghost tiny" id="cacheScanBtn">📊 扫描</button>
+          <button class="btn primary tiny" id="cacheCleanBtn" disabled>🧹 清理</button>
+        </div>
+        <p class="hint" id="cacheSummary" style="margin-top:8px;">点「扫描」统计可释放的缓存；仅清未被引用的抽取图标、进程内存缓存与网页 HTTP 缓存，壁纸 / 头像 / 音乐 / 品牌动画与登录态 Cookie 不受影响。</p>
       </div>
     </div>
 
@@ -1001,6 +1011,6 @@
   <button class="btn ghost sun-shell-only" id="shellHideBtn" type="button" style="display:none;">隐藏到桌面（Ctrl+Alt+S）</button>
 </div>
 
-<script src="/static/app.js?v=20261207a1"></script>
+<script src="/static/app.js?v=20261208b6"></script>
 </body>
 </html>

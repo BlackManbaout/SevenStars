@@ -1392,7 +1392,12 @@ function openAiPanel(){
   if(!aiCurrent||!list.find(s=>s.id===aiCurrent)) aiCurrent=list.length?list[0].id:null;
   renderAiTabs(); if(aiCurrent) selectAiSite(aiCurrent,true);
 }
-function closeAiPanel(){ $('#aiPanel').classList.remove('show'); lowerShell(); if(window.__syncDeckState) window.__syncDeckState(); }
+function closeAiPanel(){
+  // 关闭即卸载内嵌站点：iframe 置 about:blank 释放页面与解码缓冲；重开时 openAiPanel 按当前站点重新装载
+  const f=$('#aiFrame');
+  if(f && f.src && !/about:blank/i.test(f.src)){ try{ f.src='about:blank'; }catch(_){} }
+  $('#aiPanel').classList.remove('show'); lowerShell(); if(window.__syncDeckState) window.__syncDeckState();
+}
 function renderAiTabs(){
   const box=$('#aiTabs'); if(!box) return; box.innerHTML='';
   aiSiteList().forEach(s=>{
@@ -3811,7 +3816,17 @@ function ensureHubPop(){ let pop=$('#hubPop'); if(!pop){ pop=document.createElem
       if(add){ e.stopPropagation(); openAddAppForHub(h.id); }
       else if(close){ e.stopPropagation(); closeHubPop(); }
       else if(del){ e.stopPropagation(); removeHubItem(del.dataset.del); }
-      else if(item){ const app=DATA&&DATA.apps.find(a=>a.id===item.dataset.appid); if(!app) return; addOpenApp(app); activateOpenApp(app.id); }
+      else if(item){
+        const app=DATA&&DATA.apps.find(a=>a.id===item.dataset.appid); if(!app) return;
+        // 合集条目对齐办公区：只拉起软件/网页，不在右栏生成停靠条目
+        if(app.type==='url'||app.url){ openWebview(app.url, app.name, app.id); return; }
+        e.stopPropagation();
+        (async()=>{
+          await _releaseTopForExternal();
+          const r=await api('/api/software/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:app.id})});
+          if(!r.ok) showMessage('启动失败', r.message||'未知错误');
+        })();
+      }
     });
   } return pop; }
 function removeHubItem(appId){
@@ -3829,7 +3844,8 @@ function openHubPop(id){
   const pop=ensureHubPop(); const items=hubItems(h);
   const itemsHtml=items.map(it=>{
     const cv=it.cover?` style="background-image:url('${escapeHtml(it.cover)}')"`:'';
-    const ic=it.cover?'':escapeHtml(it.icon||'📦');
+    const fallback=it.type==='url'?'🌐':(it.type==='folder'?'📁':(it.type==='exe'?'🖥️':(it.type==='bat'||it.type==='cmd'?'⚙️':'📦')));
+    const ic=it.cover?'':escapeHtml(it.icon||fallback);
     return `<div class="hub-pop-item" data-appid="${it.id}"><span class="hp-cover"${cv}>${ic}</span><span class="hp-label">${escapeHtml(it.name)}</span><button type="button" class="hp-del" data-del="${it.id}" title="从合集移除">✕</button></div>`;
   }).join('');
   const emptyHtml=items.length?'':`<div class="hub-pop-empty">${escapeHtml(h.empty)}</div>`;
@@ -6475,6 +6491,43 @@ document.addEventListener('DOMContentLoaded', () => {
 
   on($('#backupExportBtn'), 'click', () => { window.location.href = '/api/backup/export'; });
   on($('#backupImportBtn'), 'click', () => { const f=$('#backupImportFile'); if(f) f.click(); });
+
+  // ===== 缓存 / 内存清理 =====
+  let cacheScanData = null;
+  const _fmtMB = b => (Number(b||0)/1048576).toFixed(2)+' MB';
+  async function refreshCacheSummary(){
+    const r = await api('/api/cache/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    if(!r||!r.ok){ showMessage('扫描失败','缓存扫描返回异常。'); return; }
+    cacheScanData = r;
+    const cov=r.orphan_covers||{}, mem=r.memory_cache||{};
+    if($('#cacheSummary')) $('#cacheSummary').textContent =
+      `可清理：孤儿封面 ${cov.count||0} 个 / ${_fmtMB(cov.bytes)}，进程内存缓存 ${mem.count||0} 条；网页缓存在清理时由壳会话回收，保留登录态。`;
+    if($('#cacheCleanBtn')) $('#cacheCleanBtn').disabled = !((cov.count>0)||(mem.count>0));
+  }
+  if($('#cacheScanBtn')) on($('#cacheScanBtn'), 'click', refreshCacheSummary);
+  if($('#cacheCleanBtn')) on($('#cacheCleanBtn'), 'click', ()=>{
+    const covers=$('#cacheOptCovers')&&$('#cacheOptCovers').checked;
+    const memory=$('#cacheOptMemory')&&$('#cacheOptMemory').checked;
+    const browser=$('#cacheOptBrowser')&&$('#cacheOptBrowser').checked;
+    if(!covers&&!memory&&!browser){ showMessage('提示','请至少勾选一类要清理的缓存。'); return; }
+    const items=[];
+    if(covers) items.push('未被引用的抽取封面图标');
+    if(memory) items.push('进程内图标内存缓存');
+    if(browser) items.push('内嵌网页 HTTP 缓存（不影响登录态）');
+    confirmDialog('清理缓存',`将清理：\n${items.join('\n')}\n\n壁纸、头像、音乐、品牌动画等素材不会删除。`, async ()=>{
+      let browserCleared=false;
+      if(browser){ try{ if(window.shellAPI&&window.shellAPI.clearCache){ await window.shellAPI.clearCache(); browserCleared=true; } }catch(_){} }
+      const r=await api('/api/cache/clean',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({covers,memory})});
+      if(r&&r.ok){
+        const msg=[];
+        if(covers) msg.push(`封面图标 ${r.removed_covers||0} 个，释放 ${_fmtMB(r.freed_bytes)}`);
+        if(memory) msg.push('内存缓存已清空');
+        if(browser) msg.push(browserCleared?'网页缓存已回收':'网页缓存跳过（非壳环境）');
+        showMessage('清理完成', msg.join('；'));
+        refreshCacheSummary();
+      } else showMessage('清理失败', (r&&r.message)||'未知错误');
+    },'确认清理');
+  });
   on($('#backupImportFile'), 'change', async e => {
     const file=e.target.files&&e.target.files[0]; e.target.value=''; if(!file) return;
     showMessage('导入备份','导入将整包还原并覆盖当前配置与素材，建议先导出一份现有备份。确定继续？',[

@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld('shellAPI', {
   // 浮层保持顶层 / 释放回到底层
   holdTop: () => ipcRenderer.invoke('shell:hold-top'),
   releaseTop: () => ipcRenderer.invoke('shell:release-top'),
+  // 清理内嵌网页 HTTP/代码缓存（保留 Cookie 与登录态）
+  clearCache: () => ipcRenderer.invoke('shell:clear-cache'),
   // 更换品牌图标后同步窗口 / 托盘图标
   setIcon: () => ipcRenderer.send('shell:set-icon'),
   // 外部网页子窗口自绘标题栏：最小化 / 最大化还原 / 关闭

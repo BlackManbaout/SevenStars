@@ -223,9 +223,33 @@ _migrate_legacy_ico_layout()
 
 # 重定位缓存 / 寻路辅助 / 有限深度遍历由 paths 层提供（见顶部 re-export）。
 
-# exe 图标按规范化路径缓存：同一进程内重复扫描不重复生成封面 png
-# 注册表枚举 / 注册表定位 / 办公·网盘判定原子层已迁至 software_scan.py（见顶部 re-export）。
+# exe 图标按规范化路径缓存：同一进程内重复扫描不重复生成封面 png。
+# 有上限的简易 LRU：命中即挪到末尾，超阈值淘汰最旧，避免长时间运行内存只增不减。
+_EXE_ICON_CACHE_MAX = 200
 _exe_icon_cache = {}
+
+
+def _icon_cache_get(key):
+    if key in _exe_icon_cache:
+        val = _exe_icon_cache.pop(key)
+        _exe_icon_cache[key] = val  # 命中后置为最近使用
+        return val
+    return None
+
+
+def _icon_cache_put(key, url):
+    if not url:
+        return
+    if key in _exe_icon_cache:
+        _exe_icon_cache.pop(key)
+    _exe_icon_cache[key] = url
+    while len(_exe_icon_cache) > _EXE_ICON_CACHE_MAX:
+        _exe_icon_cache.pop(next(iter(_exe_icon_cache)), None)
+
+
+def clear_exe_icon_cache():
+    """清空进程内 exe 图标内存缓存（磁盘上已落盘的封面文件不受影响）。"""
+    _exe_icon_cache.clear()
 
 
 # 把注册表定位函数注入 paths 层：paths 重定位经此钩子回查注册表，依赖仍单向 scan → paths，无循环。
@@ -1984,6 +2008,60 @@ def api_cleanup_scan():
     return jsonify(ok=True, notes=invalid_notes, wallpapers=invalid_walls, software=invalid_soft,
                    docs=invalid_docs, office_apps=invalid_office)
 
+
+# ===== 缓存 / 内存清理 =====
+def _orphan_cover_files(data):
+    """cover 根目录下未被任何条目引用的 exe 抽取图标；apps/<app_id>/ 专属归档目录不在清理范围。"""
+    refs = _referenced_upload_urls(data)
+    orphans = []
+    if os.path.isdir(COVER_DIR):
+        for fn in os.listdir(COVER_DIR):
+            fp = os.path.join(COVER_DIR, fn)
+            if not os.path.isfile(fp):
+                continue
+            url = f'/static/uploads/cover/{fn}'
+            if url not in refs:
+                orphans.append({'name': fn, 'url': url, 'size': os.path.getsize(fp), 'fp': fp})
+    return orphans
+
+
+@app.route('/api/cache/scan', methods=['POST'])
+def api_cache_scan():
+    """扫描可安全清理的缓存：孤儿封面图标 + 进程内图标内存缓存；浏览器会话缓存由壳回收。"""
+    data = load_data()
+    orphans = _orphan_cover_files(data)
+    waste = sum(o['size'] for o in orphans)
+    return jsonify(ok=True,
+                   orphan_covers={'count': len(orphans), 'bytes': waste,
+                                  'items': [{'name': o['name'], 'size': o['size']} for o in orphans]},
+                   memory_cache={'count': len(_exe_icon_cache)},
+                   browser_cache={'available': True,
+                                  'note': '内嵌网页 HTTP 缓存，清理时由壳会话回收，不含登录态 Cookie'})
+
+
+@app.route('/api/cache/clean', methods=['POST'])
+def api_cache_clean():
+    body = request.get_json(silent=True) or {}
+    data = load_data()
+    removed, freed = 0, 0
+    if body.get('covers'):
+        refs = _referenced_upload_urls(data)
+        for o in _orphan_cover_files(data):
+            if o['url'] in refs:
+                continue  # 二次兜底：扫描到确认引用关系变化的条目一律保留
+            try:
+                os.remove(o['fp'])
+                removed += 1
+                freed += o['size']
+            except OSError:
+                pass
+    memory_cleared = False
+    if body.get('memory'):
+        clear_exe_icon_cache()
+        memory_cleared = True
+    return jsonify(ok=True, removed_covers=removed, freed_bytes=freed,
+                   memory_cleared=memory_cleared, memory_cache_count=len(_exe_icon_cache))
+
 # 收藏网页域路由已迁至 bp_bookmarks.py（bookmarks_bp），见蓝图注册段。
 
 # 收藏/喜欢标记域（FLAG_STORE 映射与 `/api/flags` 路由）已迁至 bp_flags.py（flags_bp），见蓝图注册段。
@@ -2253,10 +2331,10 @@ def api_office_apps_scan():
         p = _resolve_path(item.get('path', ''))
         if not p or not os.path.exists(p): continue
         key = os.path.normcase(p)
-        url = _exe_icon_cache.get(key)
+        url = _icon_cache_get(key)
         if url is None:
             url = _extract_exe_icon_url(p)
-            _exe_icon_cache[key] = url
+            _icon_cache_put(key, url)
         if url:
             item['cover'] = url
     save_data(data)
@@ -2292,10 +2370,10 @@ def api_netdisk_scan():
         p = _resolve_path(item.get('path', ''))
         if not p or not os.path.exists(p): continue
         key = os.path.normcase(p)
-        url = _exe_icon_cache.get(key)
+        url = _icon_cache_get(key)
         if url is None:
             url = _extract_exe_icon_url(p)
-            _exe_icon_cache[key] = url
+            _icon_cache_put(key, url)
         if url:
             item['cover'] = url
     save_data(data)

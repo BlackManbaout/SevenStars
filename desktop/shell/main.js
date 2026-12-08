@@ -404,8 +404,15 @@ function createWindow() {
   };
   win.webContents.once('did-finish-load', showWindow);
   setTimeout(() => { forceShow = true; showWindow(); }, 8000);
-  win.on('hide', () => { try { win.webContents.send('shell:hidden'); } catch (e) {} });
-  win.on('show', () => { try { win.webContents.send('shell:shown'); } catch (e) {} bottomMostSoon(); });
+  win.on('hide', () => {
+    // 窗口隐藏后允许 Chromium 后台节流，停住动画/定时器解码以省内存与 CPU；显示时再恢复
+    try { win.webContents.setBackgroundThrottling(true); } catch (e) {}
+    try { win.webContents.send('shell:hidden'); } catch (e) {}
+  });
+  win.on('show', () => {
+    try { win.webContents.setBackgroundThrottling(false); } catch (e) {}
+    try { win.webContents.send('shell:shown'); } catch (e) {} bottomMostSoon();
+  });
   // 失焦后恢复置底 + 不激活位：仅在用户主动点壳控件的短暂窗口内允许获键盘焦点。
   // 面板驻留(panelHeld)时也允许失焦让位：用户切到外部软件后，壳压回底层，左栏/顶栏/条目
   // 按钮不再浮在别的窗口之上；重新聚焦回壳由 focus 回调重新置顶。blur 防抖 180ms 保留：
@@ -685,6 +692,17 @@ ipcMain.handle('shell:focus', () => {
 // 浮层保持顶层：打开面板/网页/AI 时置位并临时置顶，关闭后释放并回到底层。
 ipcMain.handle('shell:hold-top', () => { panelHeld = true; backendPost('shell/top'); return true; });
 ipcMain.handle('shell:release-top', () => { panelHeld = false; backendPost('shell/bottom', { restoreFg: 1 }); return true; });
+
+// 清理内嵌网页 HTTP / 代码缓存：不删 Cookie 与站点存储，保留登录态
+ipcMain.handle('shell:clear-cache', async () => {
+  if (!win || win.isDestroyed()) return false;
+  try {
+    const ses = win.webContents.session;
+    await ses.clearCache();
+    try { await ses.clearCodeCache(); } catch (e) {}
+    return true;
+  } catch (e) { return false; }
+});
 
 // ---------- 生命周期 ----------
 app.whenReady().then(async () => {
