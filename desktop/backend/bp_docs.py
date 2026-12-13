@@ -46,25 +46,40 @@ def api_docs_scan():
         if not manual_dir or not os.path.isdir(manual_dir):
             return jsonify(ok=False, message='目录不存在，请检查路径')
         roots = [manual_dir]
+        # 手动选中的目录不套用"非用户区即噪声"判定；依赖/素材目录名黑名单仍生效
+        enforce_zone = False
     elif mode == 'deep':
         roots = _doc_deep_roots()
+        enforce_zone = False
     else:
         roots = _doc_scan_roots()
+        enforce_zone = True
     existing = {os.path.normcase(_resolve_path(x.get('path', ''))) for x in data.get('docs', [])}
     added = []
     for root in roots:
         for dirpath, fns in _walk_limited(root, 5, noise=_DOC_SCAN_NOISE):
             for fn in fns:
-                if fn.startswith('~$'): continue
+                low = fn.lower()
+                if fn.startswith('~$') or low in ('thumbs.db', 'desktop.ini') or low.endswith('.tmp'):
+                    continue
                 ext = os.path.splitext(fn)[1].lower()
-                if ext not in DOC_EXT: continue
+                if ext not in DOC_EXT:
+                    continue
                 fp = os.path.join(dirpath, fn)
-                if _doc_is_noise(fp, fn): continue
-                if os.path.normcase(fp) in existing: continue
+                try:
+                    if not os.path.isfile(fp):
+                        continue
+                    mtime = os.path.getmtime(fp)
+                except OSError:
+                    continue
+                if _doc_is_noise(fp, fn, enforce_zone=enforce_zone):
+                    continue
+                if os.path.normcase(fp) in existing:
+                    continue
                 existing.add(os.path.normcase(fp))
                 item = {'id': uuid.uuid4().hex, 'name': os.path.splitext(fn)[0],
                         'path': _store_path(fp), 'ext': ext, 'source': 'scan',
-                        'kind': _doc_type_label(ext), 'mtime': os.path.getmtime(fp)}
+                        'kind': _doc_type_label(ext), 'mtime': mtime}
                 data.setdefault('docs', []).append(item); added.append(item)
     save_data(data)
     return jsonify(ok=True, mode=mode, added=added, docs=data.get('docs', []))
@@ -82,8 +97,12 @@ def api_docs_add():
         if os.path.normcase(_resolve_path(d.get('path', ''))) == os.path.normcase(path):
             return jsonify(ok=False, message='该文档已在办公区')
     name = (body.get('name') or '').strip() or os.path.splitext(os.path.basename(path))[0]
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        mtime = 0
     item = {'id': uuid.uuid4().hex, 'name': name, 'path': _store_path(path), 'ext': ext,
-            'source': 'manual', 'kind': _doc_type_label(ext), 'mtime': os.path.getmtime(path)}
+            'source': 'manual', 'kind': _doc_type_label(ext), 'mtime': mtime}
     data.setdefault('docs', []).append(item); save_data(data)
     return jsonify(ok=True, doc=item)
 

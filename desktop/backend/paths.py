@@ -229,6 +229,26 @@ def _relo_cache_put(p, result):
     _relo_cache[p] = (result, time.time() + ttl)
 
 
+# 普通文件（媒体 / 文档等）重定位缓存，与可执行程序缓存分开，避免扩展名串命中
+_relo_file_cache = {}
+
+
+def _relo_file_cache_get(p):
+    hit = _relo_file_cache.get(p)
+    if hit is None:
+        return None, False
+    result, exp = hit
+    if time.time() < exp:
+        return result, True
+    _relo_file_cache.pop(p, None)
+    return None, False
+
+
+def _relo_file_cache_put(p, result):
+    ttl = _RELO_HIT_TTL if result else _RELO_MISS_TTL
+    _relo_file_cache[p] = (result, time.time() + ttl)
+
+
 # 包根扫描时间戳：进程启动扫一次，重定位兜底前距上次超过 5 分钟才补扫一次（运行中挂载新盘/目录改名后可识别新根）
 _pkg_roots_ts = time.time()
 
@@ -373,22 +393,23 @@ def set_reg_locator(fn):
     _reg_locator = fn
 
 
-def _relocate_executable(p):
-    """原路径失效时，按文件名（优先同上级目录名）在有限目录内重定位；多命中按规则自动取最优一条。"""
+def _relocate_search(p, executable_only, exts=None):
+    """通用寻路骨架：返回 {normcase 路径: tier} 候选，不做缓存与择优。
+
+    executable_only=True 仅命中可执行文件（exe/bat/cmd，软件重定位用）；
+    False 时按同名同扩展名命中普通文件（exts 为 None 表示不限扩展名），供媒体 / 文档找回。
+    """
     if not p:
-        return None
+        return {}
     fn = os.path.basename(p)
     if not fn or fn in ('.', '..'):
-        return None
-    cached, ok = _relo_cache_get(p)
-    if ok:
-        return cached
+        return {}
     _refresh_pkg_roots()
-    # 优先注册表定位：App Paths / Uninstall DisplayIcon 命中即采用，未命中再回退文件系统扫描
-    reg_hit = _reg_locator(fn) if _reg_locator else None
-    if reg_hit:
-        _relo_cache_put(p, reg_hit)
-        return reg_hit
+    # 注册表定位只对可执行程序有效（App Paths / 卸载项），普通文件不走注册表
+    if executable_only and _reg_locator:
+        reg_hit = _reg_locator(fn)
+        if reg_hit:
+            return {os.path.normcase(reg_hit): 0}
     parent = os.path.basename(os.path.dirname(p))
     fn_low = fn.lower()
     seen = {}
@@ -397,41 +418,89 @@ def _relocate_executable(p):
         nc = os.path.normcase(cand)
         if nc not in seen or tier < seen[nc]:
             seen[nc] = tier
+
+    def _match(f):
+        if executable_only:
+            return _is_executable_path(f)
+        if exts is not None:
+            return os.path.splitext(f)[1].lower() in exts
+        return True
+
     # 第 0 轮：保留原盘符之后的完整多级目录结构，在各盘根 / 包根下直拼（整目录跨盘搬家，最准最快）
     _, rel = os.path.splitdrive(p)
     rel = rel.lstrip(os.sep)
     if rel:
         for drv in _existing_drives():
             cand = os.path.join(drv, rel)
-            if os.path.exists(cand):
+            if os.path.isfile(cand) and _match(os.path.basename(cand)):
                 add(cand, 0)
         for leg in _PKG_EXTRA_ROOTS + _existing_legacy_roots():
             cand = os.path.join(leg, rel)
-            if os.path.exists(cand):
+            if os.path.isfile(cand) and _match(os.path.basename(cand)):
                 add(cand, 0)
 
     def scan(root, depth, tier):
         try:
             for dirpath, files in _walk_limited(root, depth, noise=_RELO_NOISE):
-                hit = next((f for f in files if f.lower() == fn_low and _is_executable_path(f)), None)
+                hit = next((f for f in files if f.lower() == fn_low and _match(f)), None)
                 if hit:
                     cand = os.path.join(dirpath, hit)
                     t = tier if os.path.basename(dirpath).lower() == parent.lower() else tier + 1
                     add(cand, t)
         except Exception:
             return
-    # 第一轮：盘根下与原上级同名的目录（整目录搬家，最快且最准），下钻两层子目录
+
+    # 第一轮：盘根下与原上级同名的目录（整目录搬家，最快且最准），下钻三层子目录
     for root in _drive_parent_dirs(parent):
         scan(root, 3, 0)
     # 第二轮：各盘根一级目录（上级目录改名后落到盘根新建/改名文件夹），不深入二级
     for root in _drive_roots():
         scan(root, 1, 1)
-    # 第三轮：常见安装 / 用户目录扫描，下钻四层覆盖多层文件夹内的主程序
+    # 第三轮：常见安装 / 用户目录扫描，下钻四层覆盖多层文件夹内的主程序 / 素材
     for root in _common_search_roots():
         scan(root, 4, 1)
+    return seen
+
+
+def _relocate_executable(p):
+    """原路径失效时，按文件名（优先同上级目录名）在有限目录内重定位可执行程序；多命中按规则取最优一条。"""
+    cached, ok = _relo_cache_get(p)
+    if ok:
+        return cached
+    seen = _relocate_search(p, True)
     result = _pick_relocatable(seen)
     _relo_cache_put(p, result)
     return result
+
+
+# 普通素材 / 文档扩展名：文件重定位时按同名同后缀找回，避免误中其他类型同名文件
+_RELO_MEDIA_EXTS = {'.mp4', '.webm', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp',
+                    '.mp3', '.flac', '.wav', '.m4a', '.ogg'}
+_RELO_DOC_EXTS = {'.docx', '.doc', '.pdf', '.pptx', '.ppt', '.xlsx', '.xls',
+                  '.txt', '.md', '.markdown', '.rtf', '.wps', '.et', '.dps', '.csv'}
+
+
+def _relocate_file(p, exts=None):
+    """原路径失效时，按文件名 + 扩展名在有限目录内找回普通文件（视频 / 图片 / 文档等）。"""
+    cached, ok = _relo_file_cache_get(p)
+    if ok:
+        return cached
+    seen = _relocate_search(p, False, exts)
+    result = _pick_relocatable(seen)
+    _relo_file_cache_put(p, result)
+    return result
+
+
+def _relocate_for(p):
+    """按原文件扩展名选择重定位通道：可执行程序走程序定位，媒体 / 文档按同后缀找回，其余不限扩展名。"""
+    ext = os.path.splitext(p or '')[1].lower()
+    if _is_executable_path(p):
+        return _relocate_executable(p)
+    if ext in _RELO_MEDIA_EXTS:
+        return _relocate_file(p, _RELO_MEDIA_EXTS)
+    if ext in _RELO_DOC_EXTS:
+        return _relocate_file(p, _RELO_DOC_EXTS)
+    return _relocate_file(p)
 
 
 def _resolve_path(p):
@@ -461,7 +530,7 @@ def _resolve_path(p):
                         cand = os.path.join(base, rel)
                         if os.path.exists(cand):
                             return os.path.normpath(cand)
-        relocated = _relocate_executable(p)
+        relocated = _relocate_for(p)
         if relocated:
             return relocated
         return p
@@ -470,7 +539,7 @@ def _resolve_path(p):
         if os.path.exists(cand):
             return os.path.normpath(cand)
     # 相对路径在各包根都拼不到（子目录改名 / 整目录挪走）：按文件名在有限目录内兜底重定位
-    relocated = _relocate_executable(p)
+    relocated = _relocate_for(p)
     if relocated:
         return relocated
     return os.path.join(PKG_ROOT, p)

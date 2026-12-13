@@ -2582,6 +2582,35 @@ def _kill_old_instances():
         pass
 
 
+def _shell_watchdog():
+    """壳进程看门狗。
+
+    打包态下后端由壳拉起，但后端自身不监测父进程；壳被任务管理器强杀 / 崩溃时，
+    正常退出钩子来不及执行，后端会残留监听端口。这里轮询壳 PID，连续多次确认壳
+    已退出后自行结束进程兜底。开发态、独立 --web 模式、拿不到壳 PID 时不启用。
+    """
+    if not getattr(sys, 'frozen', False):
+        return
+    if '--web' in sys.argv or os.environ.get('SEVEN_STARS_OPEN_BROWSER', '').strip() == '1':
+        return
+    miss = 0
+    while True:
+        time.sleep(2)
+        pid = shell_native.get_shell_pid()
+        if not pid:
+            continue  # 尚未注册壳 PID（如热实例等待新壳上报），不急于退出
+        if shell_native.pid_alive(pid):
+            miss = 0
+            continue
+        miss += 1
+        if miss >= 3:  # 连续约 6 秒确认壳不在，避免壳重启 / 短暂失活误杀
+            try:
+                sys.stderr.write('[watchdog] shell pid %s exited, backend self-terminate\n' % pid)
+            except Exception:
+                pass
+            os._exit(0)
+
+
 # 注册 datastore 加载链回调：默认数据 / 迁移 / 历史修剪 / 封面归档仍留本模块，
 # datastore 经钩子调用，不反向 import app（依赖单向 app → datastore）。
 datastore.set_default_provider(lambda: json.loads(json.dumps(DEFAULT_DATA)))
@@ -2613,6 +2642,7 @@ if __name__ == '__main__':
         threading.Thread(target=_refresh_shortcut_icons, daemon=True).start()
         threading.Thread(target=_sync_nexus_dock_icon, daemon=True).start()
         threading.Thread(target=_anim_backfill_covers, daemon=True).start()
+        threading.Thread(target=_shell_watchdog, daemon=True).start()
         # 网页版独立启动：--web 参数或 SEVEN_STARS_OPEN_BROWSER=1 时，打包态启动后也自动唤起浏览器；
         # 壳拉起不带该标识，保持不弹浏览器。
         web_open = ('--web' in sys.argv) or os.environ.get('SEVEN_STARS_OPEN_BROWSER', '').strip() == '1'

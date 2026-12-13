@@ -80,6 +80,36 @@ def register_shell(pid):
     return _SHELL_PID
 
 
+def get_shell_pid():
+    """返回当前壳 PID：优先取壳启动后 /shell/register 上报的最新值，其次回退启动环境变量。"""
+    if _SHELL_PID:
+        return _SHELL_PID
+    pid_env = os.environ.get('SEVEN_STARS_SHELL_PID', '').strip()
+    return int(pid_env) if pid_env.isdigit() else None
+
+
+def pid_alive(pid):
+    """按 PID 判断进程是否仍在运行；探测异常时保守视为存活，避免误杀后端。"""
+    if not pid:
+        return False
+    try:
+        kernel32 = ctypes.windll.kernel32
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        STILL_ACTIVE = 259
+        hproc = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+        if not hproc:
+            return False
+        try:
+            exit_code = ctypes.c_ulong(0)
+            if not kernel32.GetExitCodeProcess(hproc, ctypes.byref(exit_code)):
+                return True  # 查询失败保守存活
+            return exit_code.value == STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(hproc)
+    except Exception:
+        return True
+
+
 def _find_shell_hwnd():
     global _SHELL_HWND
     if not _user32:

@@ -76,6 +76,22 @@ let healthTimer = null;
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const on = (sel, event, fn) => { const el = typeof sel === 'string' ? $(sel) : sel; if (el) el.addEventListener(event, fn); };
 
+// 当前焦点是否落在可文本输入控件（文本框 / 多行框 / 富文本编辑区）。
+// 复选框、单选、滑块、日期、文件、只读、按钮、下拉等不计入——它们的按键不承载输入内容，Esc/方向键可照常走全局动作。
+function focusedTextEntry(){
+  const ae = document.activeElement;
+  if(!ae || !ae.tagName) return false;
+  if(ae.isContentEditable) return true;
+  const tag = ae.tagName;
+  if(tag === 'TEXTAREA') return !ae.readOnly;
+  if(tag === 'INPUT'){
+    if(ae.readOnly || ae.disabled) return false;
+    const t=(ae.type||'text').toLowerCase();
+    return ['text','search','url','password','number','email','tel',''].includes(t);
+  }
+  return false;
+}
+
 // 唤起外部窗口前，先把壳从 TOPMOST 解除、压回锚底层，避免置顶壳盖住资源管理器
 async function _releaseTopForExternal(){
   try{ if(window.shellAPI&&window.shellAPI.releaseTop) window.shellAPI.releaseTop(); }catch(e){}
@@ -102,6 +118,12 @@ async function openFolderByFile(url){
 async function openWeWorkshop(){
   const r = await api('/api/open/we-workshop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
   if(!r||!r.ok) showMessage('打开失败',(r&&r.message)||'未找到 WE 工坊目录');
+}
+async function openWebApp(){
+  await _releaseTopForExternal();
+  const origin = (location.origin || 'http://127.0.0.1:5000').replace(/\/+$/, '');
+  const r = await api('/api/open-webapp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:origin+'/'})});
+  if(!r || !r.ok) showMessage('打开失败',(r&&r.message)||'未知错误');
 }
 
 // ===== 卡片右键上下文菜单（第一批） =====
@@ -624,6 +646,7 @@ function initMusicPlayer() {
   // 键盘 WSAD：弹窗打开时生效
   musicKbHandler=e=>{
     const modal=$('#musicLibModal'); if(!modal||!modal.classList.contains('show')) return;
+    if(focusedTextEntry()) return;  // 输入框/分组名聚焦时，W/S/Enter 让位给文本输入，不导航列表
     const items=$$('#mlList .ml-item'); if(!items.length) return;
     const key=e.key.toLowerCase();
     if(key==='w'||key==='s'){
@@ -1197,6 +1220,7 @@ function initShellFeature(){
       if(!action) return;
       if(action==='toggle-icons'){ if(window.__toggleIcons) window.__toggleIcons(); return; }
       if(action==='clear-selection'){ clearSelection(); return; }
+      if(focusedTextEntry()) return;  // 输入聚焦时不返回主界面/不导航，避免打断文本输入
       if(action==='back-main'){ backToMain(); return; }
       const key = action==='enter' ? 'Enter' : action;
       try{ document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles:true, cancelable:true })); }catch(_){}
@@ -6044,7 +6068,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   on($('#settingsBtn'), 'click', openSettingsPanel);
   const brandSettingsBtn=$('#brandSettingsBtn');
-  if(brandSettingsBtn) on(brandSettingsBtn, 'click', openSettingsPanel);
+  if(brandSettingsBtn) on(brandSettingsBtn, 'click', openWebApp);
   
   on($('#userBtn'), 'click', () => {
     const p = DATA.profile || {};
@@ -6630,7 +6654,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   on(document, 'keydown', e => {
     if(e.ctrlKey && e.key === 's'){ if($('#notesModal') && $('#notesModal').classList.contains('show')){ e.preventDefault(); saveCurrentNote(); } return; }
-    // ESC：等价点击空白处 —— 挂起网页 / 关闭 AI 面板 / 保存并挂起备忘录 / 关闭弹窗（输入框聚焦时同样生效）
+    // ESC：等价点击空白处 —— 挂起网页 / 关闭 AI 面板 / 挂起备忘录 / 关闭弹窗。
+    // 焦点在文本输入控件时只收回小浮层，不关闭主面板/弹窗，避免误丢已填或未保存内容。
     if(e.key === 'Escape'){
       e.preventDefault();
       // 先收编辑器内的小浮层：右键菜单 / 公式编辑弹层 / 符号面板 / 选中翻译弹层
@@ -6638,10 +6663,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const mep=$('#mathEditPop'); if(mep && mep.style.display!=='none'){ closeMathEditPop(true); return; }
       const msp=$('#mathSymPanel'); if(msp && msp.style.display!=='none'){ closeMathSymPanel(); return; }
       const tsp=$('#trSelPop'); if(tsp && tsp.style.display!=='none'){ hideTrSel(); return; }
+      if(focusedTextEntry()) return;
       if($('#webviewPanel') && $('#webviewPanel').classList.contains('show')){ closePanelForReal($('#webviewPanel')); return; }
       const hp=$('#hubPop'); if(hp && hp.classList.contains('show')){ closeHubPop(); return; }
       const ai = $('#aiPanel'); if(ai && ai.classList.contains('show')){ closePanelForReal(ai); return; }
-      const notes = $('#notesModal'); if(notes && notes.classList.contains('show')){ closePanelForReal(notes); return; }
+      // 备忘录按 Esc 走挂起：草稿存入暂存并进入右栏可恢复，不做彻底关闭丢弃未保存内容
+      const notes = $('#notesModal'); if(notes && notes.classList.contains('show')){ suspendPanel(notes); return; }
       const anchor = $('#anchorModal'); if(anchor && anchor.classList.contains('show')){ closeAnchorModal(true); return; }
       const openModalEls = $$('.modal.show');
       if(openModalEls.length){

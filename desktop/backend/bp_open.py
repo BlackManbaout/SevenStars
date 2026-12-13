@@ -6,6 +6,7 @@ WE 工坊目录经 fs_scan；不接触 data 层、不反向 import app。
 """
 import os
 import subprocess
+import time
 import urllib.parse
 import webbrowser
 
@@ -18,6 +19,7 @@ from paths import (
     REPKG_GUI, _resolve_path,
 )
 from assets import _url_to_local
+from security import is_loopback
 from shell_native import (
     _apply_bottom, _list_explorer_handles, _explorer_select,
     _center_explorer_async, _explorer_open,
@@ -25,6 +27,28 @@ from shell_native import (
 from fs_scan import _we_workshop_dir
 
 open_bp = Blueprint('open', __name__)
+
+
+def _edge_candidate():
+    """本机 Microsoft Edge 可执行路径；未安装返回 None。"""
+    for env in ('ProgramFiles(x86)', 'ProgramFiles'):
+        cand = os.path.join(os.environ.get(env, ''), 'Microsoft', 'Edge',
+                             'Application', 'msedge.exe')
+        if cand and os.path.isfile(cand):
+            return cand
+    return None
+
+
+def _open_in_edge_or_default(url):
+    """优先用 Edge 独立新窗口打开；Edge 缺失或拉起失败时回退系统默认浏览器新窗口。"""
+    edge = _edge_candidate()
+    if edge:
+        try:
+            subprocess.Popen([edge, '--new-window', url], close_fds=True)
+            return
+        except Exception:
+            pass
+    webbrowser.open(url, new=1)
 
 
 @open_bp.route('/api/open-folder', methods=['POST'])
@@ -38,12 +62,17 @@ def api_open_folder():
     key = (request.args.get('dir') or body.get('dir') or '').lower()
     raw = (body.get('path') or '').strip()
     file_url = (body.get('file') or '').strip()
-    # 优先按上传/素材 URL 定位具体文件（壁纸、音乐等条目）
+    # 优先按上传/素材 URL 定位具体文件（壁纸、音乐等条目）；失效时交路径层按同名同后缀重定位找回
     if file_url:
         if file_url.startswith('/api/fs/preview?path='):
-            target = urllib.parse.unquote(file_url.split('path=', 1)[1])
+            raw_target = urllib.parse.unquote(file_url.split('path=', 1)[1])
+            target = _resolve_path(raw_target)
         else:
-            target = _url_to_local(file_url)
+            local = _url_to_local(file_url)
+            if local and os.path.exists(local):
+                target = local
+            else:
+                target = _resolve_path(local) if local else ''
         if not target or not os.path.exists(target):
             return jsonify(ok=False, path=target or file_url, message='文件或文件夹不存在：' + (target or file_url))
         try:
@@ -150,6 +179,37 @@ def api_open_external():
         except Exception:
             pass
         webbrowser.open(url)
+        return jsonify(ok=True, url=url)
+    except Exception as e:
+        return jsonify(ok=False, message=str(e))
+
+
+@open_bp.route('/api/open-webapp', methods=['POST'])
+def api_open_webapp():
+    """在系统浏览器（Edge 优先）打开本机网页版页面。
+
+    前端回传当前页面 origin（含实际端口，兼容端口顺延）；只允许回环地址，
+    避免被诱导打开任意外链。缺省回退本机 5000 端口。
+    """
+    body = request.get_json(silent=True) or {}
+    url = (body.get('url') or request.args.get('url') or '').strip()
+    if not url:
+        url = 'http://127.0.0.1:5000/'
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ('http', 'https') or not is_loopback(parsed.hostname or ''):
+        return jsonify(ok=False, message='仅可打开本机网页版'), 400
+    try:
+        try:
+            _apply_bottom()
+        except Exception:
+            pass
+        _open_in_edge_or_default(url)
+        # 浏览器窗口浮现需要一点时间；起来后再复核压底一次，确保壳留在桌面层、不盖住浏览器
+        time.sleep(0.6)
+        try:
+            _apply_bottom()
+        except Exception:
+            pass
         return jsonify(ok=True, url=url)
     except Exception as e:
         return jsonify(ok=False, message=str(e))
