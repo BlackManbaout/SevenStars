@@ -279,7 +279,7 @@ body.sun-active .brand-sub { font-size:11.5px; letter-spacing:.18em; }
 .row-title { display:flex; align-items:center; gap:8px; padding:0 40px 4px 60px; font-size:12px; line-height:1.4; font-weight:600; letter-spacing:.06em; color:var(--text-2); pointer-events:none; }
 .carousel { display:flex; gap:16px; overflow-x:auto; overflow-y:hidden; padding:16px 40px 72px 60px; scrollbar-width:none; justify-content:flex-start; pointer-events:auto; }
 .carousel::-webkit-scrollbar { display:none; }
-.card { position:relative; flex:0 0 auto; width:var(--card-size); height:var(--card-size); border-radius:var(--r-lg); border:1px solid transparent; padding:0; background:transparent; cursor:pointer; overflow:hidden; color:var(--text-1); font-family:inherit; box-shadow:var(--shadow-1); contain:layout paint; transition:transform .14s cubic-bezier(.2,.8,.3,1); }
+.card { position:relative; flex:0 0 auto; width:var(--card-size); height:var(--card-size); border-radius:var(--r-lg); border:1px solid transparent; padding:0; background:transparent; cursor:pointer; overflow:hidden; color:var(--text-1); font-family:inherit; box-shadow:var(--shadow-1); contain:layout paint; transition:transform .22s cubic-bezier(.34,1.45,.64,1); }
 .card:hover { background:var(--surface-1); border-color:var(--border-strong); }
 .card.selected { background:var(--surface-1); border-color:var(--accent); transform-origin:bottom center; transform:translateY(-2px) scale(1.03); box-shadow:0 0 0 2px var(--accent); z-index:2; }
 /* 横向滑动期间：暂停卡片过渡与阴影光栅化，压制 hover 底色/边框变化，降低软件合成下的逐帧重绘成本；松手 120ms 后恢复 */
@@ -1325,7 +1325,7 @@ body.floating-open *::after { animation-play-state: running !important; }
   border-color:rgba(212,175,95,.3);
   background:rgba(18,15,10,.55);
   border-radius:16px;
-  transition:transform .18s cubic-bezier(.2,.8,.3,1), border-color var(--t-fast),
+  transition:transform .22s cubic-bezier(.34,1.45,.64,1), border-color var(--t-fast),
              box-shadow var(--t-fast), background var(--t-fast);
 }
 .carousel .card-cover { border-radius:15px; background-color:#17130c; color:#e8c48f; }

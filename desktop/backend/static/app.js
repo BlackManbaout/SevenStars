@@ -1654,35 +1654,51 @@ function renderApps(){
     const card=document.createElement('button'); card.type='button'; card.className='card'; card.dataset.row='apps'; card.dataset.index=i;
     const bg=app.cover?` style="background-image:url('${app.cover}')"`:'';
     card.innerHTML=`<div class="card-cover"${bg}>${app.cover?'':escapeHtml((app.name||'?').slice(0,1))}</div><div class="card-label">${escapeHtml(app.name)}</div>`;
-    on(card, 'mouseenter', ()=>{ if(selection.index!==i||selection.row!=='apps') soundTick(); selection={row:'apps',index:i}; applySelection(); });
+    on(card, 'mouseenter', ()=>{ if(selection.index!==i||selection.row!=='apps') soundTick(); selection={row:'apps',index:i}; applySelection({delayScroll:130}); });
     on(card, 'click', ()=>{ soundClick(); selection={row:'apps',index:i}; applySelection(); openAppDetail(app.id); });
     on(card, 'contextmenu', e=>{ e.preventDefault(); e.stopPropagation(); openCardCtxMenu(e, app); });
     frag.appendChild(card);
   });
   const addCard=document.createElement('button'); addCard.type='button'; addCard.className='card add-card'; addCard.dataset.row='apps'; addCard.dataset.index=apps.length;
   addCard.innerHTML=`<div class="plus">+</div><div class="card-label">添加应用</div>`;
-  on(addCard, 'mouseenter', ()=>{ if(selection.index!==apps.length||selection.row!=='apps') soundTick(); selection={row:'apps',index:apps.length}; applySelection(); });
+  on(addCard, 'mouseenter', ()=>{ if(selection.index!==apps.length||selection.row!=='apps') soundTick(); selection={row:'apps',index:apps.length}; applySelection({delayScroll:130}); });
   on(addCard, 'click', ()=>{ soundClick(); selection={row:'apps',index:apps.length}; applySelection(); tempCoverUrl=''; pendingHub=null; if($('#addAppName')) $('#addAppName').value=''; if($('#addAppPath')) $('#addAppPath').value=''; if($('#addAppCover')) $('#addAppCover').value=''; const hint=$('#addAppCoverHint'); if(hint) hint.textContent='未选择封面'; openModal('#addAppModal'); });
   frag.appendChild(addCard);
   row.replaceChildren(...frag.childNodes);
   row.scrollLeft=scrollX;
 }
 function countIn(r){ return r==='apps' ? visibleApps().length+1 : 0; }
-function applySelection(){ const t=countIn(selection.row); if(t<=0) return; if(selection.index>=t) selection.index=t-1; if(selection.index<0) selection.index=0; const el=document.querySelector(`.card[data-row="${selection.row}"][data-index="${selection.index}"]`); // 只清上一张选中卡，不再全量遍历整行；抬升/层级由 CSS .card.selected 负责
+function applySelection(opts){
+  const scroll = !(opts && opts.scroll===false);
+  const delay = (opts && typeof opts.delayScroll==='number') ? opts.delayScroll : 0; // 悬停停留确认毫秒数：快速划过时不落地滚行，停住才居中
+  const t=countIn(selection.row); if(t<=0) return;
+  if(selection.index>=t) selection.index=t-1;
+  const el = selection.index<0 ? null : document.querySelector(`.card[data-row="${selection.row}"][data-index="${selection.index}"]`);
+  // 只清上一张选中卡，不再全量遍历整行；抬升/层级由 CSS .card.selected 负责
   if(el && el===_selCardEl) return; // 同一卡片已是当前选中，重复悬停不重复强制布局/居中滚动
   if(_selCardEl && _selCardEl!==el){ _selCardEl.classList.remove('selected'); _selCardEl.style.transform=''; _selCardEl.style.zIndex=''; }
-  if(el){ el.classList.add('selected'); _selCardEl=el; // 横向平滑居中：选中卡整行滑到中心（PS5 式）；只动横向 scrollLeft，不碰纵向，避免整页抖动
-  const row=el.closest('.carousel');
-  if(row){ const rr=row.getBoundingClientRect(), r=el.getBoundingClientRect();
-    const target=Math.max(0, row.scrollLeft+(r.left-rr.left)-(rr.width-r.width)/2);
-    const wasScrolling=row.classList.contains('row-scrolling');
-    if(!wasScrolling){ row.classList.add('row-scrolling'); } // 平滑滑动期间复用滚动态降级，压制过渡/底色/阴影逐帧重绘
-    row.scrollTo({left:target, behavior:'smooth'});
-    if(!wasScrolling){ clearTimeout(row._smoothT); row._smoothT=setTimeout(()=>row.classList.remove('row-scrolling'),260); }
-  } } else { _selCardEl=null; }
+  if(el){ el.classList.add('selected'); _selCardEl=el;
+    if(scroll){ // 横向平滑居中：选中卡整行滑到中心（PS5 式）；只动横向 scrollLeft，不碰纵向，避免整页抖动
+      const row=el.closest('.carousel');
+      if(row){
+        clearTimeout(row._centerT); // 新悬停打断上一个待落地的居中，避免连排卡片排队滚行拉扯
+        const doCenter=()=>{
+          if(_selCardEl!==el || !document.contains(el)) return; // 已切到别的卡或卡片被重建，放弃本次居中
+          const rr=row.getBoundingClientRect(), r=el.getBoundingClientRect();
+          const target=Math.max(0, row.scrollLeft+(r.left-rr.left)-(rr.width-r.width)/2);
+          const wasScrolling=row.classList.contains('row-scrolling');
+          if(!wasScrolling){ row.classList.add('row-scrolling'); } // 平滑滑动期间复用滚动态降级，压制过渡/底色/阴影逐帧重绘
+          row.scrollTo({left:target, behavior:'smooth'});
+          if(!wasScrolling){ clearTimeout(row._smoothT); row._smoothT=setTimeout(()=>row.classList.remove('row-scrolling'),260); }
+        };
+        if(delay>0){ row._centerT=setTimeout(doCenter, delay); } else { doCenter(); }
+      }
+    }
+  } else { _selCardEl=null; }
 }
 // 退出选中模式：移除卡片选中抬层高亮；同步重置选中位置、清残留内联样式并失焦（鼠标划过/方向键移动会重新选中）
 function clearSelection(){
+  const _row=document.querySelector('.carousel'); if(_row) clearTimeout(_row._centerT); // 取消待落地的悬停居中，避免清除选中后行又被拽回去
   // 空跑早退：当前本就没有选中卡片时，不遍历整张卡片行，仅复位选中态与焦点
   if(!document.querySelector('.card.selected')){
     selection={row:'apps',index:-1};
@@ -1717,7 +1733,24 @@ function backToMain(){
   lowerShell();
   if(window.__syncDeckState) window.__syncDeckState();
 }
-function moveSelection(d){ const t=countIn('apps'); if(t<=0) return; selection.row='apps'; selection.index=(selection.index+d+t)%t; applySelection(); soundTick(); }
+// 读当前有效选中卡片下标：优先 DOM 上带 selected 的卡片（鼠标悬停/点击落点），回退到 state；二者漂移时以 DOM 为准
+function currentCardIndex(){
+  const sel=document.querySelector('.card.selected[data-row="apps"]');
+  if(sel && sel.dataset.index!==undefined){ const n=parseInt(sel.dataset.index,10); if(!isNaN(n)) return n; }
+  if(selection.row==='apps' && selection.index>=0) return selection.index;
+  return -1;
+}
+function moveSelection(d){
+  const t=countIn('apps'); if(t<=0) return;
+  selection.row='apps';
+  let cur=currentCardIndex();
+  if(cur<0 || cur>=t){
+    selection.index = d>0 ? 0 : t-1; // 无有效选中：直接锚定首卡 / 末位，首键不再跳过锚点
+  } else {
+    selection.index=(cur+d+t)%t;
+  }
+  applySelection(); soundTick();
+}
 // 通用键盘方向移动：在一组可点击元素间切换高亮，移动时播放与鼠标悬停相同的音效
 const kbFocusIdx = {};
 const kbArea = {};
