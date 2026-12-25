@@ -208,8 +208,13 @@ def _existing_legacy_roots():
 
 # 失效路径重定位缓存：原路径 -> (结果, 过期时间戳)。命中成功缓存长 TTL，未命中短 TTL 后重新扫描，
 # 避免换盘后首轮未就绪被永久固化为 None（旧版未命中也永久缓存，是搬家后再也找不到的主因之一）。
+# 未命中分两档：完整扫完仍没找到（长 TTL）/ 预算耗尽被提前截断（短 TTL，留重试余地）。
 _RELO_HIT_TTL = 600
-_RELO_MISS_TTL = 60
+_RELO_MISS_TTL = 300
+_RELO_TIMEOUT_MISS_TTL = 60
+# 单次重定位深扫的时间预算（秒）：列表 / 状态接口不深扫；用户主动打开文档 / 启动程序时才走深扫，
+# 且必须限时，避免个别已删除文件在整盘目录里逐个 walk 几秒，把整个请求线程卡死。
+_RELOCATE_BUDGET_S = 1.2
 _relo_cache = {}
 
 
@@ -224,8 +229,11 @@ def _relo_cache_get(p):
     return None, False
 
 
-def _relo_cache_put(p, result):
-    ttl = _RELO_HIT_TTL if result else _RELO_MISS_TTL
+def _relo_cache_put(p, result, complete=True):
+    if result:
+        ttl = _RELO_HIT_TTL
+    else:
+        ttl = _RELO_MISS_TTL if complete else _RELO_TIMEOUT_MISS_TTL
     _relo_cache[p] = (result, time.time() + ttl)
 
 
@@ -244,8 +252,11 @@ def _relo_file_cache_get(p):
     return None, False
 
 
-def _relo_file_cache_put(p, result):
-    ttl = _RELO_HIT_TTL if result else _RELO_MISS_TTL
+def _relo_file_cache_put(p, result, complete=True):
+    if result:
+        ttl = _RELO_HIT_TTL
+    else:
+        ttl = _RELO_MISS_TTL if complete else _RELO_TIMEOUT_MISS_TTL
     _relo_file_cache[p] = (result, time.time() + ttl)
 
 
@@ -302,9 +313,11 @@ def _common_search_roots():
         add(leg)
     up = os.environ.get('USERPROFILE')
     if up:
-        add(up)
+        # 先扫桌面 / 文档 / 下载这些最常放文档与便携程序的位置，再扫整个用户目录（体量大、命中率低）
         add(os.path.join(up, 'Desktop'))
+        add(os.path.join(up, 'Documents'))
         add(os.path.join(up, 'Downloads'))
+        add(up)
     add(os.environ.get('LOCALAPPDATA'))
     add(os.environ.get('APPDATA'))
     # 动态枚举本机存在的驱动器，不写死盘符；不存在的盘直接跳过
@@ -393,26 +406,32 @@ def set_reg_locator(fn):
     _reg_locator = fn
 
 
-def _relocate_search(p, executable_only, exts=None):
-    """通用寻路骨架：返回 {normcase 路径: tier} 候选，不做缓存与择优。
+def _relocate_search(p, executable_only, exts=None, budget=_RELOCATE_BUDGET_S):
+    """通用寻路骨架：返回 (seen, complete)，不做缓存与择优。
 
+    seen: {normcase 路径: tier} 候选；complete=False 表示时间预算耗尽被提前截断（未扫完，未命中不代表不存在）。
     executable_only=True 仅命中可执行文件（exe/bat/cmd，软件重定位用）；
     False 时按同名同扩展名命中普通文件（exts 为 None 表示不限扩展名），供媒体 / 文档找回。
+    budget 为深扫时间上限（秒），None 表示不限时（仅供离线调用）。
     """
     if not p:
-        return {}
+        return {}, True
     fn = os.path.basename(p)
     if not fn or fn in ('.', '..'):
-        return {}
+        return {}, True
     _refresh_pkg_roots()
     # 注册表定位只对可执行程序有效（App Paths / 卸载项），普通文件不走注册表
     if executable_only and _reg_locator:
         reg_hit = _reg_locator(fn)
         if reg_hit:
-            return {os.path.normcase(reg_hit): 0}
+            return {os.path.normcase(reg_hit): 0}, True
     parent = os.path.basename(os.path.dirname(p))
     fn_low = fn.lower()
     seen = {}
+    deadline = (time.monotonic() + budget) if budget else None
+
+    def expired():
+        return deadline is not None and time.monotonic() > deadline
 
     def add(cand, tier):
         nc = os.path.normcase(cand)
@@ -440,26 +459,33 @@ def _relocate_search(p, executable_only, exts=None):
                 add(cand, 0)
 
     def scan(root, depth, tier):
+        """扫描单个 root；返回 True 表示预算耗尽提前中止。"""
         try:
             for dirpath, files in _walk_limited(root, depth, noise=_RELO_NOISE):
+                if expired():
+                    return True
                 hit = next((f for f in files if f.lower() == fn_low and _match(f)), None)
                 if hit:
                     cand = os.path.join(dirpath, hit)
                     t = tier if os.path.basename(dirpath).lower() == parent.lower() else tier + 1
                     add(cand, t)
         except Exception:
-            return
+            return False
+        return expired()
 
     # 第一轮：盘根下与原上级同名的目录（整目录搬家，最快且最准），下钻三层子目录
     for root in _drive_parent_dirs(parent):
-        scan(root, 3, 0)
+        if scan(root, 3, 0):
+            return seen, False
     # 第二轮：各盘根一级目录（上级目录改名后落到盘根新建/改名文件夹），不深入二级
     for root in _drive_roots():
-        scan(root, 1, 1)
+        if scan(root, 1, 1):
+            return seen, False
     # 第三轮：常见安装 / 用户目录扫描，下钻四层覆盖多层文件夹内的主程序 / 素材
     for root in _common_search_roots():
-        scan(root, 4, 1)
-    return seen
+        if scan(root, 4, 1):
+            return seen, False
+    return seen, True
 
 
 def _relocate_executable(p):
@@ -467,9 +493,9 @@ def _relocate_executable(p):
     cached, ok = _relo_cache_get(p)
     if ok:
         return cached
-    seen = _relocate_search(p, True)
+    seen, complete = _relocate_search(p, True)
     result = _pick_relocatable(seen)
-    _relo_cache_put(p, result)
+    _relo_cache_put(p, result, complete)
     return result
 
 
@@ -485,9 +511,9 @@ def _relocate_file(p, exts=None):
     cached, ok = _relo_file_cache_get(p)
     if ok:
         return cached
-    seen = _relocate_search(p, False, exts)
+    seen, complete = _relocate_search(p, False, exts)
     result = _pick_relocatable(seen)
-    _relo_file_cache_put(p, result)
+    _relo_file_cache_put(p, result, complete)
     return result
 
 
@@ -503,13 +529,17 @@ def _relocate_for(p):
     return _relocate_file(p)
 
 
-def _resolve_path(p):
+def _resolve_path(p, deep=True):
     """把记录路径解析为当前机器上可用的绝对路径。
     - 绝对路径存在 → 原样返回；
     - 命中旧包根前缀 → 剥掉后在当前包根 / 旧包根下按相对路径重拼；
-    - 绝对路径失效 → 在有限常见目录内按文件名搜索唯一命中；
+    - 绝对路径失效 → deep=True 时在有限常见目录内按文件名限时搜索唯一命中（deep=False 直接返回原路径）；
     - 相对路径 → 依次按当前包根、程序目录、各历史旧包根拼接；
-    - 全部不存在时返回按包根拼接的绝对路径（exists 判定为 False，不抛错）。"""
+    - deep=True 且各包根都拼不到时，按文件名限时重定位兜底；
+    - 全部不存在时返回按包根拼接的绝对路径（exists 判定为 False，不抛错）。
+
+    deep=False 供列表 / 状态 / 数据迁移这类高频路径使用：只做存在性检查与包根前缀重拼（纯 os.path.exists，毫秒级），
+    不做全盘同名搜索，避免几十条失效记录在同一请求里逐个深扫把接口拖到几十秒。"""
     if not p:
         return ''
     p = str(p).strip().strip('"').strip("'")
@@ -530,7 +560,7 @@ def _resolve_path(p):
                         cand = os.path.join(base, rel)
                         if os.path.exists(cand):
                             return os.path.normpath(cand)
-        relocated = _relocate_for(p)
+        relocated = _relocate_for(p) if deep else None
         if relocated:
             return relocated
         return p
@@ -539,7 +569,7 @@ def _resolve_path(p):
         if os.path.exists(cand):
             return os.path.normpath(cand)
     # 相对路径在各包根都拼不到（子目录改名 / 整目录挪走）：按文件名在有限目录内兜底重定位
-    relocated = _relocate_for(p)
+    relocated = _relocate_for(p) if deep else None
     if relocated:
         return relocated
     return os.path.join(PKG_ROOT, p)
@@ -574,9 +604,9 @@ def _store_path(p):
     return rel if rel else raw
 
 
-def _relocate_store(raw):
+def _relocate_store(raw, deep=True):
     """详情/列表解析：返回 (可用路径, 落库路径, 是否需要回写)。仅在解析到存在的新位置时标记回写。"""
-    path = _resolve_path(raw)
+    path = _resolve_path(raw, deep=deep)
     if path and os.path.isabs(path) and os.path.exists(path):
         new_store = _store_path(path)
         changed = bool(new_store) and os.path.normcase(new_store) != os.path.normcase(str(raw).strip())

@@ -92,6 +92,14 @@ function focusedTextEntry(){
   return false;
 }
 
+// 当前焦点是否停在按钮 / 链接等可点击控件上（鼠标点击或 Tab 聚焦都会）。
+// 这类控件自带 Enter / 空格的原生激活行为：全局快捷键必须避让，否则同一次按键会既触发控件又触发快捷键。
+function focusedClickControl(){
+  const ae = document.activeElement;
+  if(!ae || !ae.closest) return null;
+  return ae.closest('button, a[href], summary, [role="button"]');
+}
+
 // 唤起外部窗口前，先把壳从 TOPMOST 解除、压回锚底层，避免置顶壳盖住资源管理器
 async function _releaseTopForExternal(){
   try{ if(window.shellAPI&&window.shellAPI.releaseTop) window.shellAPI.releaseTop(); }catch(e){}
@@ -216,6 +224,10 @@ function openModal(sel){ const el=typeof sel==='string'?$(sel):sel; if(el){ _mod
   if(suspendedPanels.some(p=>p.el===el)){ suspendedPanels=suspendedPanels.filter(p=>p.el!==el); renderRightDock(); }
   el.classList.add('show'); raiseShell(); if(window.__syncDeckState) window.__syncDeckState(); } }
 function closeModal(el){ if(!el) return; el.classList.remove('show');
+  // 释放弹窗内残留的 DOM 焦点与快捷键高亮圈：弹窗关掉后回车/空格不会再点到已隐藏的按钮，也不会把焦点圈带到别的页面
+  const _ae=document.activeElement;
+  if(_ae && _ae !== document.body && el.contains(_ae) && _ae.blur){ try{ _ae.blur(); }catch(_){} }
+  el.querySelectorAll('.kb-focus').forEach(x=>x.classList.remove('kb-focus'));
   if(suspendedPanels.some(p=>p.el===el)){ suspendedPanels=suspendedPanels.filter(p=>p.el!==el); renderRightDock(); } if(el.id==='appDetailModal'){ const b=$('#detailLaunchBtn'); if(b) b.classList.remove('launch-pulse'); delete kbFocusIdx['detail']; el.querySelectorAll('.kb-focus').forEach(x=>x.classList.remove('kb-focus')); } lowerShell(); if(window.__syncDeckState) window.__syncDeckState();
   // 壁纸唤醒错到下一帧：避开浮层关闭重排与原生 Z 序调整挤在同一帧，恢复期主线程不再被一次性占满。
   // 弹窗/详情全部关闭且无面板驻留时复位卡片选中，避免关闭后原卡片残留抬高
@@ -3961,7 +3973,12 @@ function suspendPanel(el){
   if(kind==='wv'){ hideWebviewBackground(); }
   else if(kind==='ai'){ closeAiPanel(); }
   else if(kind==='note'){ suspendNote(); }
-  else { el.classList.remove('show'); }
+  else { el.classList.remove('show');
+    // 挂起同样释放弹窗内残留焦点与快捷键高亮圈，避免隐藏面板的按钮继续吃回车/空格
+    const _ae=document.activeElement;
+    if(_ae && _ae !== document.body && el.contains(_ae) && _ae.blur){ try{ _ae.blur(); }catch(_){} }
+    el.querySelectorAll('.kb-focus').forEach(x=>x.classList.remove('kb-focus'));
+  }
   suspendedPanels.push({key,kind,el,title:panelTitleOf(el),icon:panelIconOf(el)});
   renderRightDock();
 }
@@ -4040,6 +4057,9 @@ function renderRightDock() {
 // ===== 办公区：文档 + 截图暂存（同一页，截图入口为 ☞ 图标） =====
 let officeDocs=[], officeShots=[], officeApps=[], officeBound=false, hubAddBound=false;
 let officeQuery=''; const officeOpen=new Set();
+// 各列表请求序号：只认最后一次请求的结果，避免慢响应回写把新结果覆盖
+const officeLoadSeq={docs:0,apps:0,shots:0};
+function officeVisible(){ const m=$('#officeModal'); return !!(m && m.classList.contains('show')); }
 
 const DOC_GROUPS=[
   {kind:'文档', label:'Word 文档', icon:'📘'},
@@ -4053,26 +4073,42 @@ const DOC_GROUPS=[
 async function openOfficePanel(){
   openModal('#officeModal');
   officeBindings();
-  await refresh();
-  // 打开面板时静默扫描桌面 / 文档 / 下载，新完成的 PDF 等自动进入列表，不弹提示打扰
-  await api('/api/docs/scan',{method:'POST'});
-  await refreshOffice();
+  // 先用内存里上一次的结果立即渲染（再次打开几乎瞬开），再并行拉最新数据
+  if(officeDocs.length || officeApps.length || officeShots.length){
+    renderOfficeDocs(); renderOfficeApps(); renderOfficeShots(); renderHubSections();
+  } else {
+    const dl=$('#officeDocList'); if(dl && !dl.innerHTML.trim()) dl.innerHTML='<div class="office-empty">正在加载文档…</div>';
+  }
+  // 不串行等待：状态刷新与办公区三路数据并行发出；静默扫描只放后台，扫到新文档再补刷文档列表
+  refresh().catch(()=>{});
+  const pOffice = refreshOffice();
+  api('/api/docs/scan',{method:'POST'}).then(r=>{
+    if(r && r.ok && r.added && r.added.length) return loadOfficeDocs();
+  }).catch(()=>{});
+  await pOffice;
 }
 async function refreshOffice(){
   await Promise.all([loadOfficeDocs(), loadOfficeApps(), loadOfficeShots()]);
-  renderHubSections();
+  if(officeVisible()) renderHubSections();
 }
+// 列表渲染只在办公区可见时进行：面板已关掉时迟到的响应只更新缓存，不再往隐藏 DOM 里灌几百条节点（关闭后卡顿的根因之一）
 async function loadOfficeDocs(){
+  const seq=++officeLoadSeq.docs;
   const r=await api('/api/docs',{method:'GET'});
-  officeDocs=(r&&r.docs)||[]; renderOfficeDocs();
+  if(seq!==officeLoadSeq.docs) return;
+  officeDocs=(r&&r.docs)||[]; if(officeVisible()) renderOfficeDocs();
 }
 async function loadOfficeApps(){
+  const seq=++officeLoadSeq.apps;
   const r=await api('/api/office-apps',{method:'GET'});
-  officeApps=(r&&r.apps)||[]; renderOfficeApps();
+  if(seq!==officeLoadSeq.apps) return;
+  officeApps=(r&&r.apps)||[]; if(officeVisible()) renderOfficeApps();
 }
 async function loadOfficeShots(){
+  const seq=++officeLoadSeq.shots;
   const r=await api('/api/shots',{method:'GET'});
-  officeShots=(r&&r.shots)||[]; renderOfficeShots();
+  if(seq!==officeLoadSeq.shots) return;
+  officeShots=(r&&r.shots)||[]; if(officeVisible()) renderOfficeShots();
 }
 
 // ===== VPN / 网盘：办公区内分区，条目手动添加本地程序 =====
@@ -5878,6 +5914,14 @@ document.addEventListener('mousemove',e=>{
 document.addEventListener('mouseup',()=>{ if(_modalDrag){ _modalDrag.head.style.cursor='grab'; _modalDrag=null; } });
 
 function setupClickOutside() {
+  // 鼠标点击按钮 / 链接后释放焦点（键盘 Tab 聚焦的 click 事件 detail 为 0，不受影响）：
+  // 避免焦点残留在按钮上，之后按回车 / 空格重复激活已点过的按钮，或与全局快捷键叠加
+  document.addEventListener('click', function(e){
+    if(!e.detail) return;
+    const ctrl = e.target && e.target.closest && e.target.closest('button, a[href], summary, [role="button"]');
+    if(!ctrl) return;
+    setTimeout(()=>{ try{ if(document.activeElement === ctrl) ctrl.blur(); }catch(_){} }, 0);
+  }, true);
   // notes / anchor 有各自的挂起与关闭入口，不走通用遮罩；点遮罩空白处改为挂起（保留状态进右栏）
   const special = new Set(['notesModal', 'anchorModal']);
   $$('.modal').forEach(el => {
@@ -6279,7 +6323,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   on($('#cropCancelBtn'), 'click', ()=>{ closeModal($('#cropModal')); if(cropper){ cropper.destroy(); cropper=null; } const cb=currentUploadCallback; currentUploadCallback=null; if(cb) cb(null); });
 
-  $$('.tab').forEach(tab => {
+  $$('#settingsModal .tab[data-tab]').forEach(tab => {
     on(tab, 'click', () => {
       if (tab.dataset.fcat) return; // 整合包分类跳过
       const parent = tab.parentElement; parent.querySelectorAll('.tab').forEach(t=>t.classList.remove('active')); tab.classList.add('active');
@@ -6720,6 +6764,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const inSettings = ae && ae.closest && !!ae.closest('#settingsModal');
       if(!(inSettings && ['a','d','w','s','enter'].includes(key))){ return; }
       if(ae && ae.blur) ae.blur();
+    }
+    // 焦点停在按钮 / 链接上时（鼠标点过、Tab 聚焦或刚关掉的弹窗遗留）：Enter / 空格交还给控件自身的原生点击，
+    // 不再叠加全局快捷键动作，避免"点完按钮按回车/空格"同一次按键触发两件事；
+    // 其余字母键（WASD 导航）照常可用，先把按钮失焦，免得之后的回车/空格又点到它。
+    const aeCtrl = focusedClickControl();
+    if(aeCtrl){
+      if(e.key === 'Enter' || key === ' ') return;
+      try{ aeCtrl.blur(); }catch(_){}
     }
 
     // 裸键退出兜底（仅壳聚焦、且无浮层/面板打开时生效；未聚焦仍走全局组合键 Ctrl+Shift+B/Q）

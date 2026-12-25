@@ -25,7 +25,8 @@ def api_docs_list():
     data = load_data()
     docs = []
     for d in data.get('docs', []):
-        path = _resolve_path(d.get('path', ''))
+        # 列表只做快速存在性检查（deep=False）：不为每条失效文档全盘深扫，避免打开办公区要等几十秒
+        path = _resolve_path(d.get('path', ''), deep=False)
         exists = bool(path) and os.path.exists(path)
         openable = _doc_openable(path) if exists else False
         ext = os.path.splitext(path)[1].lower() if exists else (d.get('ext') or '')
@@ -42,7 +43,7 @@ def api_docs_scan():
     manual_dir = (body.get('dir') or '').strip().strip('"').strip("'")
     mode = (body.get('mode') or 'simple').strip().lower()
     if manual_dir:
-        manual_dir = _resolve_path(manual_dir)
+        manual_dir = _resolve_path(manual_dir, deep=False)
         if not manual_dir or not os.path.isdir(manual_dir):
             return jsonify(ok=False, message='目录不存在，请检查路径')
         roots = [manual_dir]
@@ -54,7 +55,7 @@ def api_docs_scan():
     else:
         roots = _doc_scan_roots()
         enforce_zone = True
-    existing = {os.path.normcase(_resolve_path(x.get('path', ''))) for x in data.get('docs', [])}
+    existing = {os.path.normcase(_resolve_path(x.get('path', ''), deep=False)) for x in data.get('docs', [])}
     added = []
     for root in roots:
         for dirpath, fns in _walk_limited(root, 5, noise=_DOC_SCAN_NOISE):
@@ -94,7 +95,7 @@ def api_docs_add():
     ext = os.path.splitext(path)[1].lower()
     if ext not in DOC_EXT: return jsonify(ok=False, message='仅支持文档格式：' + ' '.join(sorted(DOC_EXT)))
     for d in data.get('docs', []):
-        if os.path.normcase(_resolve_path(d.get('path', ''))) == os.path.normcase(path):
+        if os.path.normcase(_resolve_path(d.get('path', ''), deep=False)) == os.path.normcase(path):
             return jsonify(ok=False, message='该文档已在办公区')
     name = (body.get('name') or '').strip() or os.path.splitext(os.path.basename(path))[0]
     try:

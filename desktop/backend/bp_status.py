@@ -37,7 +37,8 @@ def api_health_check():
             typ = (it.get('type') or 'exe').lower()
             if typ in ('url', 'stream'): continue
             raw = it.get('path', '')
-            path = _resolve_path(raw)
+            # 健康检查要遍历全部条目，用快路径（deep=False），避免个别失效路径触发深扫拖慢诊断
+            path = _resolve_path(raw, deep=False)
             exists = bool(path) and os.path.exists(path)
             out.append({'id': it.get('id'), 'kind': kind, 'name': it.get('name') or '?',
                         'type': typ, 'path': path, 'exists': exists, 'category': it.get('cat') or it.get('category') or ''})

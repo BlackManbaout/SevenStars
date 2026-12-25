@@ -586,9 +586,11 @@ def migrate(data):
     except Exception:
         pass
     # 包内路径规范化为相对路径，便于整合包整体迁移到别的机器 / 盘符；包外路径保留绝对
+    # 注意：load_data 每次请求都会跑这里，必须用 deep=False 快路径（只查存在性 + 包根前缀重拼），
+    # 不能为个别失效条目做全盘同名深扫，否则每个接口都会被拖慢数秒。
     def _rel_if_inside(p):
         if not p: return p, False
-        rp = _resolve_path(p)
+        rp = _resolve_path(p, deep=False)
         rel = _rel_if_pkg(rp)
         if rel:
             return rel, rel != p
@@ -887,14 +889,15 @@ def api_software_list():
     for s in SOFTWARE_LIST:
         d = dict(s)
         d["builtin"] = True
-        d["path"] = _resolve_path(s.get("path", ""))
+        # 列表只做快速存在性检查；真正启动（_launch_software）时再限时深扫重定位
+        d["path"] = _resolve_path(s.get("path", ""), deep=False)
         d["exists"] = os.path.exists(d["path"])
         pool.append(d)
     dirty = False
     for s in data.get('custom_software', []):
         d = dict(s)
         d["builtin"] = False
-        path, new_store, changed = _relocate_store(s.get("path", ""))
+        path, new_store, changed = _relocate_store(s.get("path", ""), deep=False)
         if changed:
             s['path'] = new_store; dirty = True
         d["path"] = path
@@ -970,7 +973,7 @@ def api_software_health():
         if typ in ('url', 'folder', 'stream', 'bat', 'cmd'):
             alive[sid] = True
             continue
-        path = _resolve_path(item.get('path', ''))
+        path = _resolve_path(item.get('path', ''), deep=False)
         if not path or not os.path.exists(path):
             alive[sid] = True
             continue
@@ -1990,7 +1993,8 @@ def api_cleanup_scan():
     # 办公区文档：路径缺失 / 打不开 / 软件自带无关文档（仅自动扫描来源）
     invalid_docs = []
     for d in data.get('docs', []):
-        dp = _resolve_path(d.get('path', ''))
+        # 清理扫描要遍历全部文档，用快路径（deep=False）；失效文档判定为 missing 交给用户确认清理
+        dp = _resolve_path(d.get('path', ''), deep=False)
         if not _doc_openable(dp):
             reason = 'missing' if (not dp or not os.path.exists(dp)) else 'unopenable'
             invalid_docs.append({'id': d['id'], 'name': d.get('name') or os.path.basename(d.get('path', '')) or '文档', 'reason': reason})
@@ -2002,7 +2006,7 @@ def api_cleanup_scan():
     for a in data.get('apps', []):
         if a.get('zone') != 'office':
             continue
-        ap = _resolve_path(a.get('path', ''))
+        ap = _resolve_path(a.get('path', ''), deep=False)
         if ap and not os.path.exists(ap):
             invalid_office.append({'id': a['id'], 'name': a.get('name') or '办公软件'})
     return jsonify(ok=True, notes=invalid_notes, wallpapers=invalid_walls, software=invalid_soft,
@@ -2277,7 +2281,7 @@ def _office_apps_list(data):
     out = []
     for a in data.get('apps', []):
         if a.get('zone') != 'office': continue
-        path = _resolve_path(a.get('path', ''))
+        path = _resolve_path(a.get('path', ''), deep=False)
         out.append({**a, 'path': path, 'exists': bool(path) and os.path.exists(path)})
     return out
 
@@ -2288,7 +2292,7 @@ def api_office_apps_list():
 @app.route('/api/office-apps/scan', methods=['POST'])
 def api_office_apps_scan():
     data = load_data()
-    seen_paths = {os.path.normcase(_resolve_path(x.get('path', ''))) for x in data.get('apps', [])}
+    seen_paths = {os.path.normcase(_resolve_path(x.get('path', ''), deep=False)) for x in data.get('apps', [])}
     candidates = []
     # 1) 开始菜单 / 桌面快捷方式解析
     lnk_paths = []
@@ -2328,7 +2332,7 @@ def api_office_apps_scan():
     for item in data['apps']:
         if item.get('zone') != 'office' or item.get('cover'): continue
         if (item.get('type') or 'exe').lower() not in ('exe', 'lnk'): continue
-        p = _resolve_path(item.get('path', ''))
+        p = _resolve_path(item.get('path', ''), deep=False)
         if not p or not os.path.exists(p): continue
         key = os.path.normcase(p)
         url = _icon_cache_get(key)
@@ -2352,7 +2356,7 @@ def api_office_apps_remove(app_id):
 def api_netdisk_scan():
     """扫描本机已装主流网盘 / 云盘客户端，自动归入网盘分区（hub=netdisk）。"""
     data = load_data()
-    seen_paths = {os.path.normcase(_resolve_path(x.get('path', ''))) for x in data.get('apps', [])}
+    seen_paths = {os.path.normcase(_resolve_path(x.get('path', ''), deep=False)) for x in data.get('apps', [])}
     candidates = _dedupe_netdisk_candidates(_collect_installed_candidates(_is_netdisk_program))
     added = []
     for c in candidates:
@@ -2367,7 +2371,7 @@ def api_netdisk_scan():
     for item in data['apps']:
         if item.get('hub') != 'netdisk' or item.get('cover'): continue
         if (item.get('type') or 'exe').lower() not in ('exe', 'lnk'): continue
-        p = _resolve_path(item.get('path', ''))
+        p = _resolve_path(item.get('path', ''), deep=False)
         if not p or not os.path.exists(p): continue
         key = os.path.normcase(p)
         url = _icon_cache_get(key)
@@ -2380,7 +2384,7 @@ def api_netdisk_scan():
     netdisk = []
     for a in data['apps']:
         if a.get('hub') != 'netdisk': continue
-        rp = _resolve_path(a.get('path', ''))
+        rp = _resolve_path(a.get('path', ''), deep=False)
         netdisk.append({**a, 'path': rp, 'exists': bool(rp) and os.path.exists(rp)})
     return jsonify(ok=True, added=added, apps=netdisk)
 
