@@ -2381,6 +2381,9 @@ body:has(#restoreWidget.show) .hof-clock { right:206px; }
 .hof-wave > * { position:absolute; display:block; margin:0; padding:0; font-family:"Segoe UI","Microsoft YaHei",sans-serif; font-weight:700; font-style:normal; line-height:1; white-space:nowrap; color:#000; text-shadow:none; }
 .hof-wave .hw-time { left:853.5px; top:214.3px; transform:translateX(-50%); font-size:53px; letter-spacing:.8px; }
 .hof-wave .hw-date { left:853.5px; top:278px; transform:translateX(-50%); font-size:27px; letter-spacing:0; }
+/* 怀表形表框装饰：圈住右侧 Real'sWave 的大号时间与日期（中心对齐两块墨迹中心 x=853.5 / y=263.5），纯装饰不拦鼠标 */
+.hw-watch { position:absolute; left:853.5px; top:263.5px; width:300px; height:320px; transform:translate(-50%,-50%); pointer-events:none; z-index:0; filter:drop-shadow(0 5px 12px rgba(0,0,0,.45)) drop-shadow(0 0 10px rgba(246,226,164,.18)); }
+.hof-wave .hw-time, .hof-wave .hw-date { z-index:1; }
 .hof-wave .hw-time, .hof-wave .hw-date { pointer-events:auto; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
 .hof-wave .hw-time:active, .hof-wave .hw-date:active { cursor:grabbing; }
 .hof-wave.is-off { display:none; }
