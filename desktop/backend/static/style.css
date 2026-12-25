@@ -82,7 +82,7 @@ body { margin:0; font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-u
 .brand { display:flex; align-items:center; gap:12px; font-weight:700; letter-spacing:.22em; font-size:15px; line-height:1.2; color:var(--text-1); justify-self:start; transition:gap .35s cubic-bezier(.2,.8,.3,1); }
 .brand .dot { width:8px; height:8px; border-radius:50%; background:var(--accent); }
 .brand-text { display:flex; flex-direction:column; align-items:flex-start; gap:3px; line-height:1.1; transition:gap .35s cubic-bezier(.2,.8,.3,1); }
-.brand-main { font-weight:700; letter-spacing:.22em; font-size:20px; color:var(--text-1); transition:font-size .35s cubic-bezier(.2,.8,.3,1), letter-spacing .35s; }
+.brand-main { display:inline-block; font-family:'STXingkai','华文行楷','STKaiti','华文楷体','KaiTi',serif; font-weight:400; letter-spacing:.08em; font-size:26px; line-height:1.12; padding-right:.06em; background:linear-gradient(180deg,#fff6dc 0%,#f7cf7a 55%,#e9a63a 100%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:#f7cf7a; filter:drop-shadow(0 1px 2px rgba(0,0,0,.5)); transition:font-size .35s cubic-bezier(.2,.8,.3,1), letter-spacing .35s; }
 .brand-sub { font-weight:400; letter-spacing:.16em; font-size:11.5px; color:var(--text-3); transition:font-size .35s cubic-bezier(.2,.8,.3,1), letter-spacing .35s; }
 
 /* 太阳图标 */
@@ -123,7 +123,7 @@ body { margin:0; font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-u
 /* 释放特效时品牌整体展开放大，文字同步增大 */
 body.sun-active .brand { gap:14px; }
 body.sun-active .sun-icon { width:74px; height:74px; }
-body.sun-active .brand-main { font-size:24px; letter-spacing:.26em; }
+body.sun-active .brand-main { font-size:30px; letter-spacing:.1em; }
 body.sun-active .brand-sub { font-size:14px; letter-spacing:.18em; }
 
 /* 金色机甲镀层 */
@@ -251,7 +251,7 @@ body.sun-active .brand-sub { font-size:14px; letter-spacing:.18em; }
 .dock-label { font-size:12px; letter-spacing:.02em; color:var(--text-2); max-width:60px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* 右侧已打开应用 Dock */
-.side-dock-right { position:fixed; right:16px; top: 540px; max-height: 340px; display:flex; flex-direction:column; gap:8px; z-index:4150; overflow-y:auto; overflow-x:hidden; padding:4px 2px 12px 2px; scrollbar-width:none; }
+.side-dock-right { position:fixed; right:16px; top: 580px; max-height: 340px; display:flex; flex-direction:column; gap:8px; z-index:4150; overflow-y:auto; overflow-x:hidden; padding:4px 2px 12px 2px; scrollbar-width:none; }
 .side-dock-right::-webkit-scrollbar { display:none; }
 /* 右键挂起的面板：头像下方实色条目列 */
 .suspend-dock { position:fixed; right:16px; top:108px; max-height:60vh; display:flex; flex-direction:column; gap:8px; z-index:4150; overflow-y:auto; overflow-x:hidden; padding:4px 2px; scrollbar-width:none; transition:opacity .3s ease,visibility .3s ease,transform .3s ease,top .15s ease; }
@@ -881,7 +881,7 @@ body.sun-active .brand-sub { font-size:14px; letter-spacing:.18em; }
   .side-dock, .side-dock-right { max-height: 300px; }
   .sun-icon { width:48px; height:48px; }
   .side-dock { left:10px; gap:6px; top:110px; }
-  .side-dock-right { right:10px; gap:6px; top: 540px; }
+  .side-dock-right { right:10px; gap:6px; top: 580px; }
   .dock-btn { width:54px; height:54px; border-radius:var(--r-lg); }
   .app-dock-btn { width:150px; min-height:46px; }
   .dock-icon, .app-dock-btn .ad-icon { font-size:16px; }
@@ -1171,7 +1171,7 @@ textarea.math-edit-input{ min-height:64px; resize:vertical; line-height:1.5; dis
   .topbar { gap:6px; }
   .top-actions { gap:4px; }
   .brand { letter-spacing:.12em; font-size:17px; }
-  .brand-main { font-size:17px; }
+  .brand-main { font-size:22px; }
   .brand-sub { font-size:10.5px; letter-spacing:.1em; }
   .modal { padding:12px; }
   .modal-box { padding:var(--sp-5); }
