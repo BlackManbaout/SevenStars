@@ -6,12 +6,22 @@
 <title>七星启动器</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
-<link rel="stylesheet" href="/static/style.css?v=20261225q">
+<link rel="stylesheet" href="/static/style.css?v=20261225s">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <script src="/static/katex/katex.min.js"></script>
 </head>
 <body>
+<!-- Liquid Glass 折射滤镜：通过 backdrop-filter: url(#lgGlass) 作用在桌面按钮玻璃层（::after）背后的壁纸上；feTurbulence 生成噪声位移图 → feDisplacementMap 把背景边缘弯折，制造透镜折射感。
+     不能写成 filter: url(#lgGlass)：Chromium 会把位移波及整页（底部卡片一起变形）。 -->
+<svg class="lg-defs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none">
+  <filter id="lgGlass" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.020 0.026" numOctaves="1" seed="11" result="noise"/>
+    <feGaussianBlur in="noise" stdDeviation="1.6" result="soft"/>
+    <feDisplacementMap in="SourceGraphic" in2="soft" scale="30" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
 
 <div class="wallpaper-container">
   <div class="wallpaper-image" id="wallpaperImage"></div>
@@ -78,10 +88,11 @@
 <div class="hof-wave" id="hofWave" title="单击隐藏 · 拖动移动 · 右键复位到插件原位">
   <span class="hw-time" id="hwHM" aria-hidden="true">0'00</span>
   <span class="hw-date" id="hwDate" aria-hidden="true">Dec.26</span>
-  <!-- 时间装饰：以右侧 Real'sWave 大号时间（00'xx）墨迹中心为圆心的黑色虚线圆环（与日期文字同色 #000），
-       直径按时间 53px 字号取 2 倍字高 ≈ 256px，严格轴对称；图层在时间/日期文字之下（z-index 0 < 文字 2），不遮字，纯装饰随块拖动/隐藏 -->
-  <svg class="hw-watch" viewBox="0 0 272 272" aria-hidden="true" focusable="false">
-    <circle cx="136" cy="136" r="128" fill="none" stroke="#000000" stroke-opacity="0.9" stroke-width="3.4" stroke-dasharray="12 9" stroke-linecap="round"/>
+  <!-- 时间装饰：以右侧 Real'sWave 大号时间（00'xx）墨迹中心为圆心的虚线圆环（v17：直径 352 = r170，按时间 53px 字号取 3.2 倍，圆环内圈离时间墨迹上下各留约 65px 呼吸区），严格轴对称；
+       配色参考上面日期 25 / DECEMBER：同款炭黑 rgb(29,28,31)，透明度压到 .36 更轻更通透；线宽 4.8、虚线 18/12 圆头，比例按 53px 时间字号配；
+       层级：虚线 z-index 0 < 本块时间/日期文字 z-index 2 < 上方 Time and Date 整块（.hof-clock z-index 20），所以虚线从 DECEMBER / 25 下方穿过、被它们盖住 -->
+  <svg class="hw-watch" viewBox="0 0 352 352" aria-hidden="true" focusable="false">
+    <circle cx="176" cy="176" r="170" fill="none" stroke="#1d1c1f" stroke-opacity="0.36" stroke-width="4.8" stroke-dasharray="18 12" stroke-linecap="round"/>
   </svg>
 </div>
 <button class="hc-restore" id="hcRestore" type="button" title="显示已隐藏的时钟（回到上次位置）" aria-label="显示时钟" hidden>◷ 显示时钟</button>
@@ -1072,6 +1083,6 @@
   <button class="btn ghost sun-shell-only" id="shellHideBtn" type="button" style="display:none;">隐藏到桌面（Ctrl+Alt+S）</button>
 </div>
 
-<script src="/static/app.js?v=20261225q"></script>
+<script src="/static/app.js?v=20261225s"></script>
 </body>
 </html>

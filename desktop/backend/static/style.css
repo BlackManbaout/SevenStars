@@ -243,85 +243,113 @@ body.sun-active .brand-sub { font-size:11.5px; letter-spacing:.18em; }
 .app-dock-btn .ad-close { flex:0 0 auto; font-size:11px; color:var(--text-3); cursor:pointer; padding:2px 5px; border-radius:var(--r-sm); }
 .app-dock-btn .ad-close:hover { color:#fca5a5; background:rgba(239,68,68,.2); }
 
-/* ==================== 纯玻璃质感（v15：清透 · 折光 · 立体，不做磨砂） ====================
-   参考 macOS / iOS 液态玻璃：几乎不模糊背景（blur 2.5px，壁纸清晰透过来），立体感来自：
-   ① 极薄半透明白色底 + ② 顶部 1px 镜面高光 + ③ 四周 1px 折光内描边 + ④ 底部内暗边（玻璃厚度）+ ⑤ 斜向反光带 + ⑥ 柔和落影。
-   覆盖：左侧分类 dock-btn、右侧圆形 hub-btn、已打开应用 app-dock-btn、挂起条目 suspend-item、右上 top-btn / music-btn、头像胶囊 user-btn。 */
-:root {
-  --glass-bg: linear-gradient(160deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,.07) 24%, rgba(255,255,255,.015) 48%, rgba(255,255,255,.04) 74%, rgba(255,255,255,.14) 100%);
-  --glass-bg-hover: linear-gradient(160deg, rgba(255,255,255,.40) 0%, rgba(255,255,255,.12) 26%, rgba(255,255,255,.04) 52%, rgba(255,255,255,.08) 78%, rgba(255,255,255,.22) 100%);
-  --glass-border: rgba(255,255,255,.46);
-  --glass-border-strong: rgba(255,255,255,.80);
-  --glass-shadow:
-    inset 0 1.2px 1px rgba(255,255,255,.92),
-    inset 1px 0 1px rgba(255,255,255,.32),
-    inset -1px 0 1px rgba(255,255,255,.22),
-    inset 0 -2px 3px rgba(255,255,255,.20),
-    inset 0 -6px 10px -6px rgba(0,0,0,.26),
-    0 12px 22px -8px rgba(0,0,0,.46),
-    0 2px 4px rgba(0,0,0,.28);
-  --glass-blur: blur(2.5px) saturate(165%) brightness(1.05);
-}
+/* ==================== 纯玻璃（v17 Liquid Glass：清透 + 边缘折射 + 镜面边 + 底部厚度，彻底去掉磨砂乳白） ====================
+   参考 GitHub 上 Apple Liquid Glass 的 CSS 实现（lucasromerodb/liquid-glass-effect-macos 思路 + webtricks.dev 教程分层）：
+     ① backdrop-filter: blur(1.2px) saturate(195%) brightness(1.10)  —— 几乎不糊，只提饱和/亮度，壁纸清晰透出来；
+     ② backdrop-filter: url(#lgGlass)（feTurbulence + feDisplacementMap）—— 只对按钮"背后的壁纸"做弯折，出透镜折射；
+        注意：必须写在 backdrop-filter 里而不是 filter: url()——后者在 Chromium 里会连带把整页其它元素（底部卡片）一起扭曲。
+     ③ tint 极薄（白 .07→.015→.04）+ 135° 斜向镜面高光带（左上亮、右下环境反光）；
+     ④ 镜面边：顶部 inset 1.2px 白 .95 最亮，左右 .38/.28，底部 .42 + 底部内暗边（玻璃厚度）；
+     ⑤ 落影 0 10px 20px -6px。
+   玻璃层统一放在按钮的 ::after（z-index:-1，按钮 isolation:isolate，文字内容永远在玻璃之上不被泛白冲淡）。 */
 .dock-btn, .hub-btn, .app-dock-btn, .suspend-dock .suspend-item, .top-btn, .music-btn, .user-btn {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: transform .18s ease;
   will-change: transform;
 }
-/* 斜向反光带：左上镜面 + 右下环境反光（玻璃立体感关键，pointer-events:none 不挡点击） */
 .dock-btn::after, .hub-btn::after, .app-dock-btn::after, .suspend-dock .suspend-item::after, .top-btn::after, .music-btn::after, .user-btn::after {
-  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:2;
-  background: linear-gradient(128deg, rgba(255,255,255,.50) 0%, rgba(255,255,255,.18) 15%, rgba(255,255,255,.04) 32%, rgba(255,255,255,0) 50%, rgba(255,255,255,.04) 82%, rgba(255,255,255,.20) 100%);
-}
-/* 顶部弧面高光（模拟玻璃边缘弯曲反光；dock-btn / app-dock-btn 的 ::before 留给选中态蓝色指示条，不加） */
-.hub-btn::before, .top-btn::before, .music-btn::before, .user-btn::before, .suspend-dock .suspend-item::before {
-  content:""; position:absolute; left:8%; right:8%; top:1px; height:38%; border-radius:inherit; pointer-events:none; z-index:1;
-  background: linear-gradient(180deg, rgba(255,255,255,.46) 0%, rgba(255,255,255,.12) 55%, rgba(255,255,255,0) 100%);
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,.10) 14%, rgba(255,255,255,0) 36%, rgba(255,255,255,0) 68%, rgba(255,255,255,.08) 86%, rgba(255,255,255,.20) 100%),
+    linear-gradient(180deg, rgba(255,255,255,.07) 0%, rgba(255,255,255,.015) 46%, rgba(255,255,255,.04) 100%);
+  -webkit-backdrop-filter: blur(1.2px) saturate(195%) brightness(1.10);
+  backdrop-filter: blur(1.2px) saturate(195%) brightness(1.10);
+  box-shadow:
+    inset 0 1.2px 1.2px rgba(255,255,255,.95),
+    inset 1px 0 1px rgba(255,255,255,.38),
+    inset -1px 0 1px rgba(255,255,255,.28),
+    inset 0 -1.4px 1.4px rgba(255,255,255,.42),
+    inset 0 -9px 12px -8px rgba(0,0,0,.42),
+    0 10px 20px -6px rgba(0,0,0,.50),
+    0 2px 4px rgba(0,0,0,.30);
 }
 .dock-btn:hover, .hub-btn:hover, .app-dock-btn:hover, .suspend-dock .suspend-item:hover, .top-btn:hover, .music-btn:hover, .user-btn:hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-strong);
+  background: transparent; border-color: transparent; box-shadow: none;
   transform: translateY(-1px);
+}
+.dock-btn:hover::after, .hub-btn:hover::after, .app-dock-btn:hover::after, .suspend-dock .suspend-item:hover::after, .top-btn:hover::after, .music-btn:hover::after, .user-btn:hover::after {
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.46) 0%, rgba(255,255,255,.15) 14%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 66%, rgba(255,255,255,.12) 86%, rgba(255,255,255,.26) 100%),
+    linear-gradient(180deg, rgba(255,255,255,.11) 0%, rgba(255,255,255,.03) 46%, rgba(255,255,255,.06) 100%);
+  -webkit-backdrop-filter: blur(1px) saturate(205%) brightness(1.14);
+  backdrop-filter: blur(1px) saturate(205%) brightness(1.14);
   box-shadow:
-    inset 0 1.4px 1px rgba(255,255,255,1),
-    inset 1px 0 1px rgba(255,255,255,.40),
-    inset -1px 0 1px rgba(255,255,255,.28),
-    inset 0 -2px 4px rgba(255,255,255,.26),
-    inset 0 -6px 10px -6px rgba(0,0,0,.22),
-    0 16px 28px -8px rgba(0,0,0,.50),
-    0 3px 6px rgba(0,0,0,.28);
+    inset 0 1.4px 1.2px rgba(255,255,255,1),
+    inset 1px 0 1px rgba(255,255,255,.48),
+    inset -1px 0 1px rgba(255,255,255,.34),
+    inset 0 -1.4px 1.4px rgba(255,255,255,.55),
+    inset 0 -9px 12px -8px rgba(0,0,0,.36),
+    0 16px 26px -6px rgba(0,0,0,.55),
+    0 3px 6px rgba(0,0,0,.30);
 }
-.dock-btn:active, .hub-btn:active, .app-dock-btn:active, .top-btn:active, .music-btn:active, .user-btn:active {
-  transform: translateY(0) scale(.965);
-  background: linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,.22));
-  box-shadow: inset 0 2px 6px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.50), 0 4px 10px rgba(0,0,0,.24);
+.dock-btn:active, .hub-btn:active, .app-dock-btn:active, .top-btn:active, .music-btn:active, .user-btn:active { transform: translateY(0) scale(.965); }
+.dock-btn:active::after, .hub-btn:active::after, .app-dock-btn:active::after, .top-btn:active::after, .music-btn:active::after, .user-btn:active::after {
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.30), inset 0 1px 1px rgba(255,255,255,.55), 0 4px 10px rgba(0,0,0,.28);
 }
-/* 选中态：保留品牌蓝强调，同样做成蓝色清透玻璃 */
-.dock-btn.active, .hub-btn.active, .app-dock-btn.active {
-  background: linear-gradient(160deg, rgba(191,219,254,.44) 0%, rgba(96,165,250,.22) 30%, rgba(59,130,246,.10) 55%, rgba(59,130,246,.16) 80%, rgba(191,219,254,.30) 100%);
-  border-color: rgba(219,234,254,.86);
+/* 选中态：蓝色玻璃（同样走折射层，按钮本身透明） */
+.dock-btn.active, .hub-btn.active, .app-dock-btn.active { background: transparent; border: 0; box-shadow: none; }
+.dock-btn.active::after, .hub-btn.active::after, .app-dock-btn.active::after {
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.50) 0%, rgba(255,255,255,.12) 16%, rgba(255,255,255,0) 42%, rgba(255,255,255,0) 70%, rgba(191,219,254,.22) 100%),
+    linear-gradient(180deg, rgba(125,185,252,.42) 0%, rgba(59,130,246,.20) 50%, rgba(37,99,235,.26) 100%);
   box-shadow:
-    inset 0 1.2px 1px rgba(255,255,255,.95),
-    inset 0 -2px 3px rgba(255,255,255,.28),
-    0 12px 22px -8px rgba(0,0,0,.45),
-    0 0 0 1px rgba(191,219,254,.28);
-  -webkit-backdrop-filter: blur(2.5px) saturate(190%) brightness(1.08);
-  backdrop-filter: blur(2.5px) saturate(190%) brightness(1.08);
+    inset 0 1.2px 1.2px rgba(255,255,255,.95),
+    inset 1px 0 1px rgba(255,255,255,.45),
+    inset -1px 0 1px rgba(255,255,255,.35),
+    inset 0 -1.4px 1.4px rgba(191,219,254,.55),
+    inset 0 -9px 12px -8px rgba(0,0,0,.35),
+    0 10px 20px -6px rgba(0,0,0,.50),
+    0 0 0 1px rgba(191,219,254,.30);
 }
-/* 右侧圆形钮：圆形玻璃更像透镜——左上强高光 + 右下反光 + 边缘亮环 */
-.hub-btn {
-  background: radial-gradient(circle at 30% 20%, rgba(255,255,255,.54) 0%, rgba(255,255,255,.14) 30%, rgba(255,255,255,.02) 55%, rgba(255,255,255,.05) 82%, rgba(255,255,255,.22) 100%);
-  border-color: rgba(255,255,255,.52);
+/* 右侧圆形钮：圆形玻璃透镜——左上一点强镜面 + 边缘亮圈 */
+.hub-btn::after {
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255,255,255,.46) 0%, rgba(255,255,255,.12) 22%, rgba(255,255,255,0) 46%),
+    linear-gradient(135deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,.06) 20%, rgba(255,255,255,0) 48%, rgba(255,255,255,.04) 80%, rgba(255,255,255,.18) 100%),
+    linear-gradient(180deg, rgba(255,255,255,.06) 0%, rgba(255,255,255,.01) 50%, rgba(255,255,255,.04) 100%);
 }
-.hub-btn:hover {
-  background: radial-gradient(circle at 30% 20%, rgba(255,255,255,.68) 0%, rgba(255,255,255,.20) 32%, rgba(255,255,255,.05) 58%, rgba(255,255,255,.10) 84%, rgba(255,255,255,.30) 100%);
+.hub-btn:hover::after {
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255,255,255,.60) 0%, rgba(255,255,255,.18) 24%, rgba(255,255,255,0) 50%),
+    linear-gradient(135deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,.10) 20%, rgba(255,255,255,0) 50%, rgba(255,255,255,.06) 80%, rgba(255,255,255,.24) 100%),
+    linear-gradient(180deg, rgba(255,255,255,.09) 0%, rgba(255,255,255,.02) 50%, rgba(255,255,255,.06) 100%);
 }
-.hub-btn.active {
-  background: radial-gradient(circle at 30% 20%, rgba(224,242,254,.72) 0%, rgba(147,197,253,.36) 34%, rgba(59,130,246,.20) 62%, rgba(191,219,254,.32) 100%);
-  border-color: rgba(224,242,254,.90);
+.hub-btn.active::after {
+  background:
+    radial-gradient(circle at 30% 20%, rgba(224,242,254,.62) 0%, rgba(147,197,253,.28) 26%, rgba(59,130,246,.10) 52%, rgba(191,219,254,.16) 100%),
+    linear-gradient(180deg, rgba(125,185,252,.38) 0%, rgba(59,130,246,.16) 55%, rgba(37,99,235,.24) 100%);
+}
+/* 折射层：支持 backdrop-filter: url() 的浏览器（Chromium/Electron）才叠加 SVG 位移，把按钮背后的壁纸沿玻璃边缘弯折；不支持的浏览器自动退回纯 blur */
+@supports (backdrop-filter: url("#lgGlass")) {
+  .dock-btn::after, .hub-btn::after, .app-dock-btn::after, .suspend-dock .suspend-item::after, .top-btn::after, .music-btn::after, .user-btn::after {
+    -webkit-backdrop-filter: url("#lgGlass") blur(1.2px) saturate(195%) brightness(1.10);
+    backdrop-filter: url("#lgGlass") blur(1.2px) saturate(195%) brightness(1.10);
+  }
+  .dock-btn:hover::after, .hub-btn:hover::after, .app-dock-btn:hover::after, .suspend-dock .suspend-item:hover::after, .top-btn:hover::after, .music-btn:hover::after, .user-btn:hover::after {
+    -webkit-backdrop-filter: url("#lgGlass") blur(1px) saturate(205%) brightness(1.14);
+    backdrop-filter: url("#lgGlass") blur(1px) saturate(205%) brightness(1.14);
+  }
 }
 
 /* 右栏顶部快捷合集圆形按钮组 */
@@ -2439,7 +2467,7 @@ body.floating-open *::after { animation-play-state: running !important; }
    无底板、无边框、无表盘等任何多余元素；右侧挂起网页条 / 恢复挂件出现时整体让位；不拦鼠标；窄屏隐藏。 */
 @font-face { font-family:"SS Gobold Bold"; src:url("/static/fonts/gobold-bold.otf") format("opentype"); font-weight:700; font-style:normal; font-display:swap; }
 @font-face { font-family:"SS Porter"; src:url("/static/fonts/porter.otf") format("opentype"); font-weight:400; font-style:normal; font-display:swap; }
-.hof-clock { position:fixed; top:81px; right:189px; width:376px; height:325px; margin:0; padding:0; z-index:19; overflow:visible; background:none; border:none; border-radius:0; box-shadow:none; letter-spacing:normal; font-weight:400; text-shadow:none; filter:none; pointer-events:none; transition:right .28s cubic-bezier(.2,.8,.3,1); }
+.hof-clock { position:fixed; top:81px; right:189px; width:376px; height:325px; margin:0; padding:0; z-index:20; overflow:visible; background:none; border:none; border-radius:0; box-shadow:none; letter-spacing:normal; font-weight:400; text-shadow:none; filter:none; pointer-events:none; transition:right .28s cubic-bezier(.2,.8,.3,1); }
 body:has(#suspendDock:not(:empty)) .hof-clock,
 body:has(#restoreWidget.show) .hof-clock { right:206px; }
 .hof-clock > * { position:absolute; display:block; margin:0; padding:0; line-height:1; white-space:nowrap; text-shadow:none; font-synthesis:none; font-weight:400; }
@@ -2462,9 +2490,9 @@ body:has(#restoreWidget.show) .hof-clock { right:206px; }
 .hof-wave > * { position:absolute; display:block; margin:0; padding:0; font-family:"Segoe UI","Microsoft YaHei",sans-serif; font-weight:700; font-style:normal; line-height:1; white-space:nowrap; color:#000; text-shadow:none; }
 .hof-wave .hw-time { left:853.5px; top:214.3px; transform:translateX(-50%); font-size:53px; letter-spacing:.8px; }
 .hof-wave .hw-date { left:853.5px; top:278px; transform:translateX(-50%); font-size:27px; letter-spacing:0; }
-/* 时间装饰：黑色虚线圆环（与日期同色 #000），直径 256（r=128，≈ 时间 53px 字号的 2 倍字高），圆心 = 时间墨迹中心 rel(853.5, 243.7)，严格轴对称；
-   图层在时间 / 日期文字之下（svg z-index:0，文字 z-index:2），虚线即使扫到字也压在线下，不遮字；纯装饰不拦鼠标 */
-.hw-watch { position:absolute; left:853.5px; top:243.7px; width:272px; height:272px; transform:translate(-50%,-50%); pointer-events:none; z-index:0; }
+/* 时间装饰：虚线圆环，配色参考上面日期 25 / DECEMBER（炭黑 rgb(29,28,31) 半透明 .55，不发死黑），直径 256（r=128，≈ 时间 53px 字号的 2 倍字高），圆心 = 时间墨迹中心 rel(853.5, 243.7)，严格轴对称；
+   图层：svg z-index:0 < 本块时间/日期文字 z-index:2 < 上方 .hof-clock(z-index:20)，虚线从 DECEMBER / 25 下方穿过不压字；纯装饰不拦鼠标。v17：直径 352（r=170，≈时间 53px 字号的 3.2 倍）、线宽 4.8、虚线 18/12、炭黑 rgb(29,28,31) 透明度 .36（更浅更通透） */
+.hw-watch { position:absolute; left:853.5px; top:243.7px; width:352px; height:352px; transform:translate(-50%,-50%); pointer-events:none; z-index:0; }
 .hof-wave .hw-time, .hof-wave .hw-date { z-index:2; }
 .hof-wave .hw-time, .hof-wave .hw-date { pointer-events:auto; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
 .hof-wave .hw-time:active, .hof-wave .hw-date:active { cursor:grabbing; }
