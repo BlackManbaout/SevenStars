@@ -7452,80 +7452,28 @@ function initRadialWheel(){
   window.__radialWheel={ open:openRadialWheel, close:closeRadialWheel, toggle:toggleRadialWheel, isOpen:isRadialWheelOpen, items:WHEEL_ITEMS, select:(i)=>paintWheelSel(i), activate:activateRadialWheel };
 }
 
-// 终焉时钟（无框悬浮 · 日期与时间拆成两处）：左上日期块（竖排星期 FRIDAY + 25 + DECEMBER）、右上终焉之律者表盘、右下时间块（22:21 + 细线 + Dec.25）。
-// 表盘：60 分刻度与 8 颗金钻时标由脚本一次生成（3/6/9/12 点为罗马数字，写在模板里）；
-// 金叶形时/分针每整分走一步并带回弹，鎏金秒针每秒走一步回弹且 59→00 顺时针越过 12 点不回摆；
-// 每 200ms 对一次秒数，整分触发一圈鎏金涟漪，跨天同步刷新日号、整行大写月份与 Dec.25。
+// 时钟（完全复刻桌面 Rainmeter 时钟插件 Jess in snow\Time and Date）：
+// 只维护插件本身显示的 4 个动态文字——大号日号 25、整行大写月份 DECEMBER、左侧竖排星期 FRIDAY、白色 24 小时制 22:xx；细线为静态。
+// 格式照插件：时间 "%#H:%M"（小时不补零、分钟两位），日号 "%d"（补零），星期 "%A" 全称转大写，月份 "%B" 全称。
 function initHofClock(){
-  const root=$('#hofClock'); if(!root) return;
-  const elDay=$('#hcDay'), elMon=$('#hcMon'), elWeek=$('#hcWeek'), elHM=$('#hcHM'), elDate=$('#hcDate'), ripple=$('#hcRipple');
+  const elDay=$('#hcDay'), elMon=$('#hcMon'), elWeek=$('#hcWeek'), elHM=$('#hcHM');
   if(!elHM) return;
   const pad=n=>n<10?'0'+n:''+n;
   const WK_EN=['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
   const MON_FULL=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
-  const MON_T=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  // 60 分刻度（圆心 100,100）：每 5 分加长加粗成整点刻度
-  const ticks=$('#hcTicks');
-  if(ticks && !ticks.childElementCount){
-    const NS='http://www.w3.org/2000/svg';
-    for(let i=0;i<60;i++){
-      const a=i*6*Math.PI/180, major=i%5===0, r0=major?63.4:66.2, r1=68.8;
-      const ln=document.createElementNS(NS,'line');
-      ln.setAttribute('x1',(100+r0*Math.sin(a)).toFixed(2)); ln.setAttribute('y1',(100-r0*Math.cos(a)).toFixed(2));
-      ln.setAttribute('x2',(100+r1*Math.sin(a)).toFixed(2)); ln.setAttribute('y2',(100-r1*Math.cos(a)).toFixed(2));
-      ln.setAttribute('class', major?'hc-tick major':'hc-tick');
-      ticks.appendChild(ln);
-    }
-  }
-  // 8 颗金钻时标（1/2/4/5/7/8/10/11 点方向；3/6/9/12 点为罗马数字）
-  const studs=$('#hcStuds');
-  if(studs && !studs.childElementCount){
-    const NS='http://www.w3.org/2000/svg';
-    [1,2,4,5,7,8,10,11].forEach(h=>{
-      const a=h*30*Math.PI/180, x=(100+56*Math.sin(a)).toFixed(2), y=(100-56*Math.cos(a)).toFixed(2);
-      const pth=document.createElementNS(NS,'path');
-      pth.setAttribute('d','M0 -4.2 L2.4 0 L0 4.2 L-2.4 0 Z');
-      pth.setAttribute('class','hc-stud');
-      pth.setAttribute('transform','translate('+x+' '+y+') rotate('+(h*30)+')');
-      studs.appendChild(pth);
-    });
-  }
-  const hHand=$('#hcHandHour'), mHand=$('#hcHandMin'), sHand=$('#hcHandSec');
-  const setHand=(el, deg, snap)=>{
-    if(!el) return;
-    if(snap){ el.classList.add('snap'); el.style.transform='rotate('+deg.toFixed(2)+'deg)'; void el.getBoundingClientRect(); el.classList.remove('snap'); }
-    else el.style.transform='rotate('+deg.toFixed(2)+'deg)';
-  };
-  let lastSec=-1, lastMin=-2, lastDay=-1, started=false, secRot=0;
+  let lastMin=-1, lastDay=-1;
   const render=()=>{
-    const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds(), d=now.getDate(), mo=now.getMonth(), w=now.getDay();
-    if(s===lastSec) return;
-    const prevSec=lastSec; lastSec=s;
-    elHM.textContent=pad(h)+':'+pad(m);   // 时间块：22:21
-    // 秒针：连续累加角度（59→00 顺时针过 12 点不回摆）；首次渲染 / 切后台回来跳秒过大时直接吸附
-    if(sHand){
-      let snap=false;
-      if(prevSec<0){ secRot=s*6; snap=true; }
-      else { const ds=(s-prevSec+60)%60; if(ds>=1 && ds<=20) secRot+=ds*6; else { secRot=s*6; snap=true; } }
-      setHand(sHand, secRot, snap);
-    }
-    if(!started){
-      setHand(hHand, ((h%12)+m/60)*30, true);
-      setHand(mHand, (m+s/60)*6, true);
-    }
+    const now=new Date(), h=now.getHours(), m=now.getMinutes(), d=now.getDate();
+    const hm=h+':'+pad(m);
+    if(elHM.textContent!==hm) elHM.textContent=hm;
     if(m!==lastMin || d!==lastDay){
-      const first=!started;
       lastMin=m; lastDay=d;
       if(elDay) elDay.textContent=pad(d);
-      if(elMon) elMon.textContent=MON_FULL[mo];
-      if(elWeek) elWeek.textContent=WK_EN[w];
-      if(elDate) elDate.textContent=`${MON_T[mo]}.${d}`;
-      if(!first){ setHand(hHand, ((h%12)+m/60)*30, false); setHand(mHand, (m+s/60)*6, false); }
-      if(!first && ripple && !RW_REDUCED){ ripple.classList.remove('go'); void ripple.getBoundingClientRect(); ripple.classList.add('go'); }
-      started=true;
+      if(elMon) elMon.textContent=MON_FULL[now.getMonth()];
+      if(elWeek) elWeek.textContent=WK_EN[now.getDay()];
     }
   };
   render();
-  setInterval(render, 200);
-  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ lastSec=-1; render(); } });
+  setInterval(render, 250);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) render(); });
 }

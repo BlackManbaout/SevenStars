@@ -2347,91 +2347,37 @@ body.floating-open *::after { animation-play-state: running !important; }
 #appDetailModal .btn.primary { background:#d6d6de; border-color:#d6d6de; color:#131316; }
 #appDetailModal .sc-dir-icon { color:var(--accent-soft); }
 
-/* ==================== 终焉时钟（无框悬浮 · 整块占位与桌面 Rainmeter 时钟插件重合） ====================
-   占位：和本机 Rainmeter 时钟插件（Jess in snow\Time and Date）的窗口完全重合——
-        逻辑像素 left 1142 / top 81 / 376×325（设备 1713,122 · 564×488 @150%），即 right:189px; top:81px。
-   内容按 v5 三块结构等比缩放 0.775（485×317 → 376×246）放进这个 376×325 的占位框，垂直居中、右缘对齐：
-     ① 左上·日期块：竖排星期 FRIDAY + 大号日号 25 + 整行大写月份 DECEMBER；
-     ② 右上·终焉之律者表盘（鎏金倾斜光环 + 星轨 + 星云白羽 + 罗马数字 + 金钻时标 + 金叶形三针）；
-     ③ 右下·时间块（与日期块分开的第二处）：大号 22:21 + 鎏金细线 + Dec.25。
-   无底板、无边框、无玻璃卡片，直接浮在壁纸上；右侧挂起网页条 / 恢复挂件出现时整体左移让位；不拦鼠标；窄屏隐藏。 */
-.hof-clock { position:fixed; top:81px; right:189px; width:376px; height:325px; z-index:19; display:grid; grid-template-columns:auto auto; grid-template-rows:auto auto; column-gap:11px; row-gap:9px; align-content:center; align-items:center; justify-content:end; justify-items:end; padding:0; background:none; border:none; border-radius:0; box-shadow:none; letter-spacing:normal; font-weight:400; pointer-events:none; transition:right .28s cubic-bezier(.2,.8,.3,1); }
+/* ==================== 时钟（完全复刻桌面 Rainmeter 时钟插件 Jess in snow\Time and Date） ====================
+   占位：逻辑像素 left 1142 / top 81 / 376×325（设备 1713,122 · 564×488 @150%），即 1707 宽视口下 right:189px; top:81px。
+   内部 5 个元素照插件原始参数（Scale=0.72、Gobold Bold / Porter 字体、Color1=29,28,31、时间白）逐像素实测对齐：
+     ① 大号日号 25：Gobold Bold 253.6px，深色竖直渐变（顶部不透明度 .863 保持到 50%，往下淡出到 0），墨迹盒 x15–247 / y35–266；
+     ② 整行大写月份 DECEMBER：Porter 53.76px，29,28,31，墨迹盒 x73–373 / y138–175；
+     ③ 左侧竖排星期 FRIDAY：Porter 13.33px，字距 18.1px，逆时针 90°（自下而上），墨迹盒 x35–45 / y166–304；
+     ④ 白色 24 小时制时间 22:xx：Porter 15.36px，字距 -0.5px，#fff，墨迹盒 x73–113 / y191–201；
+     ⑤ 细线：61.2×1.08px，29,28,31，x72 / y216。
+   无底板、无边框、无表盘等任何多余元素；右侧挂起网页条 / 恢复挂件出现时整体让位；不拦鼠标；窄屏隐藏。 */
+@font-face { font-family:"SS Gobold Bold"; src:url("/static/fonts/gobold-bold.otf") format("opentype"); font-weight:700; font-style:normal; font-display:swap; }
+@font-face { font-family:"SS Porter"; src:url("/static/fonts/porter.otf") format("opentype"); font-weight:400; font-style:normal; font-display:swap; }
+.hof-clock { position:fixed; top:81px; right:189px; width:376px; height:325px; margin:0; padding:0; z-index:19; overflow:visible; background:none; border:none; border-radius:0; box-shadow:none; letter-spacing:normal; font-weight:400; text-shadow:none; filter:none; pointer-events:none; transition:right .28s cubic-bezier(.2,.8,.3,1); }
 body:has(#suspendDock:not(:empty)) .hof-clock,
 body:has(#restoreWidget.show) .hof-clock { right:206px; }
-
-/* —— ① 日期块（照参考图左侧：竖排星期 + 大号 25 + DECEMBER） —— */
-.hc-dateblock { grid-column:1; grid-row:1; justify-self:end; display:flex; align-items:center; gap:8px; line-height:1; min-width:0; }
-.hc-week { writing-mode:vertical-rl; text-orientation:upright; font-family:"Bahnschrift","Segoe UI",sans-serif; font-weight:600; font-size:10px; letter-spacing:.34em; line-height:1; color:rgba(255,250,240,.86); text-shadow:0 1px 2px rgba(8,3,20,.95), 0 0 8px rgba(168,85,247,.45); white-space:nowrap; }
-.hc-stack { display:flex; flex-direction:column; align-items:flex-start; line-height:1; min-width:0; }
-.hc-day-num { font-family:"Bahnschrift","Arial Black","Segoe UI Black",Impact,sans-serif; font-weight:800; font-stretch:78%; font-size:99px; line-height:.8; letter-spacing:-.01em; font-variant-numeric:tabular-nums;
-  background:linear-gradient(178deg,#fffdf6 0%,#fbe8b4 36%,#d9b3ff 76%,#8b5cf6 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
-  filter:drop-shadow(0 2px 2px rgba(14,4,32,.92)) drop-shadow(0 0 12px rgba(168,85,247,.5)); }
-.hc-month { margin-top:2px; font-family:"Bahnschrift","Arial Black","Segoe UI Black",Impact,sans-serif; font-weight:800; font-stretch:82%; font-size:40px; line-height:.9; letter-spacing:.02em;
-  background:linear-gradient(178deg,#fffdf6 0%,#f9e7b0 52%,#d9b3ff 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
-  filter:drop-shadow(0 2px 2px rgba(14,4,32,.92)) drop-shadow(0 0 8px rgba(168,85,247,.45)); }
-
-/* —— ② 终焉表盘 —— */
-.hc-dial { grid-column:2; grid-row:1; justify-self:end; position:relative; width:169px; height:169px; display:block; }
-.hc-dial > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; display:block; }
-.hc-halo { animation:hcHalo 5.4s ease-in-out infinite; }
-.hc-halo ellipse { fill:none; stroke:url(#hcGold); stroke-width:3.4; filter:drop-shadow(0 0 4px rgba(249,231,176,.9)); }
-.hc-halo-star { fill:#fff3c4; filter:drop-shadow(0 0 3px rgba(249,231,176,.95)); }
-.hc-orbit-ring { fill:none; stroke:rgba(249,231,176,.55); stroke-width:.9; stroke-dasharray:2 6; stroke-dashoffset:0; animation:hcDash 36s linear infinite; }
-.hc-orbit-dot { fill:#fbe9b8; opacity:.92; filter:drop-shadow(0 0 3px rgba(249,231,176,.9)); animation:hcTwinkle 4.2s ease-in-out infinite; }
-.hc-orbit-dot:nth-of-type(2n) { animation-delay:1.2s; }
-.hc-orbit-dot:nth-of-type(3n) { animation-delay:2.4s; }
-.hc-dial-face { stroke:none; filter:drop-shadow(0 0 12px rgba(88,28,135,.6)) drop-shadow(0 7px 14px rgba(4,0,12,.55)); }
-.hc-dial-nebula { animation:hcAura 4.6s ease-in-out infinite; }
-.hc-dial-stars circle { fill:#fff7e0; opacity:.72; animation:hcTwinkle 3.8s ease-in-out infinite; }
-.hc-dial-stars circle:nth-child(2n) { animation-delay:1.1s; }
-.hc-dial-stars circle:nth-child(3n) { animation-delay:2.2s; animation-duration:4.8s; }
-.hc-dial-feather { fill:url(#hcFeatherFill); opacity:.5; }
-.hc-rim { fill:none; stroke:url(#hcGold); stroke-width:4; filter:drop-shadow(0 0 3px rgba(249,231,176,.55)); }
-.hc-rim-in { fill:none; stroke:rgba(249,231,176,.4); stroke-width:.9; }
-.hc-rim-hair { fill:none; stroke:rgba(249,231,176,.2); stroke-width:.8; stroke-dasharray:1.2 3.4; }
-.hc-tick { stroke:rgba(249,231,176,.55); stroke-width:.75; stroke-linecap:round; }
-.hc-tick.major { stroke:#fbe9b8; stroke-width:1.7; }
-.hc-stud { fill:#f9e7b0; filter:drop-shadow(0 0 2px rgba(249,231,176,.7)); }
-.hc-num { font-family:Georgia,"Times New Roman",serif; font-weight:700; font-size:13.5px; letter-spacing:.02em; fill:url(#hcGoldV); text-anchor:middle; dominant-baseline:central; filter:drop-shadow(0 0 3px rgba(249,231,176,.5)) drop-shadow(0 1px 1px rgba(10,4,24,.9)); }
-.hc-arc { font-family:"Bahnschrift","Segoe UI",sans-serif; font-weight:700; font-size:7.4px; letter-spacing:1.7px; fill:rgba(251,233,184,.95); filter:drop-shadow(0 1px 1px rgba(8,3,20,.9)); }
-.hc-hand { transform-box:view-box; transform-origin:100px 100px; will-change:transform; }
-.hc-hand-hour path, .hc-hand-min path { fill:url(#hcHandGold); stroke:rgba(40,16,68,.92); stroke-width:.8; stroke-linejoin:round; filter:drop-shadow(0 1px 1.5px rgba(8,3,20,.85)); }
-.hc-hand-sec line { stroke:#fff8e8; stroke-width:1.45; stroke-linecap:round; filter:drop-shadow(0 0 1.6px rgba(249,231,176,.95)) drop-shadow(0 0 4px rgba(192,132,252,.85)); }
-.hc-hand-sec .hc-sec-tail { fill:#fde68a; filter:drop-shadow(0 0 2px rgba(192,132,252,.9)); }
-.hc-hand-hour, .hc-hand-min { transition:transform .62s cubic-bezier(.3,1.42,.55,1); }
-.hc-hand-sec { transition:transform .36s cubic-bezier(.34,1.56,.64,1); }
-.hc-hand.snap { transition:none !important; }
-.hc-hub { fill:#1a0d36; stroke:url(#hcGold); stroke-width:2; }
-.hc-hub-gem { fill:#a855f7; }
-.hc-dial-ripple { fill:none; stroke:rgba(249,231,176,.9); stroke-width:1.3; opacity:0; transform-box:view-box; transform-origin:100px 100px; }
-.hc-dial-ripple.go { animation:hcDialRipple 1.2s cubic-bezier(.2,.7,.3,1) 1; }
-@keyframes hcDialRipple { 0%{ opacity:.9; transform:scale(.99); } 100%{ opacity:0; transform:scale(1.16); } }
-@keyframes hcHalo { 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-2.2px); } }
-@keyframes hcDash { to{ stroke-dashoffset:-160; } }
-.hc-script { position:absolute; left:-16px; bottom:-6px; z-index:3; font-style:normal; font-family:"STXingkai","华文行楷","STKaiti","KaiTi",serif; font-size:21px; font-weight:700; line-height:1; letter-spacing:.04em; white-space:nowrap; transform:rotate(-12deg); transform-origin:0 50%; color:#fff4d0; text-shadow:0 0 2px #180a30, 0 1px 2px rgba(10,4,22,.95), 0 0 10px rgba(249,231,176,.65); pointer-events:none; }
-
-/* —— ③ 时间块（表盘正下方、与日期块分开的第二处：大号 22:21 / 鎏金细线 / Dec.25） —— */
-.hc-timeblock { grid-column:2; grid-row:2; justify-self:end; display:flex; flex-direction:column; align-items:center; line-height:1; }
-.hc-time { font-family:"Bahnschrift","Arial Black","Segoe UI Black",sans-serif; font-weight:800; font-stretch:88%; font-size:39px; letter-spacing:.02em; line-height:.92; font-variant-numeric:tabular-nums;
-  background:linear-gradient(178deg,#fffdf6 0%,#fbe8b4 46%,#d9b3ff 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
-  filter:drop-shadow(0 2px 2px rgba(14,4,32,.92)) drop-shadow(0 0 12px rgba(168,85,247,.5)); }
-.hc-rule { display:block; width:100%; height:1.5px; margin:7px 0 6px; border-radius:2px; background:linear-gradient(90deg,transparent,rgba(249,231,176,.35) 12%,rgba(255,247,220,.95) 50%,rgba(249,231,176,.35) 88%,transparent); box-shadow:0 0 6px rgba(249,231,176,.45); }
-.hc-datetxt { font-family:"Bahnschrift","Segoe UI",sans-serif; font-weight:700; font-size:17px; letter-spacing:.12em; padding-left:.12em; color:#ffffff; line-height:1; text-shadow:0 1px 2px rgba(8,3,20,.95), 0 0 8px rgba(168,85,247,.5); }
-@keyframes hcAura { 0%,100%{ opacity:.76; } 50%{ opacity:1; } }
-@keyframes hcTwinkle { 0%,100%{ opacity:.25; } 50%{ opacity:1; } }
-
-/* 中等窗口宽度：不再对齐 Rainmeter 坐标，回到右上角自适应摆放 */
-@media (max-width:1180px) {
-  .hof-clock { top:92px; right:16px; width:auto; height:auto; column-gap:12px; row-gap:10px; align-content:normal; }
-  .hc-dateblock { gap:8px; }
-  .hc-week { font-size:11px; }
-  .hc-day-num { font-size:88px; }
-  .hc-month { font-size:36px; }
-  .hc-dial { width:150px; height:150px; }
-  .hc-time { font-size:34px; }
-  .hc-rule { margin:6px 0 6px; }
-  .hc-datetxt { font-size:15px; }
-  .hc-script { font-size:19px; left:-15px; bottom:-6px; }
+.hof-clock > * { position:absolute; display:block; margin:0; padding:0; line-height:1; white-space:nowrap; text-shadow:none; font-synthesis:none; font-weight:400; }
+/* ① 大号日号 25（Gobold Bold · 上实下淡的深色竖直渐变） */
+.hof-clock .hc-day-num { left:-1px; top:35px; font-family:"SS Gobold Bold",Impact,sans-serif; font-weight:700; font-size:253.6px; letter-spacing:-12.5px; text-indent:0;
+  color:#1d1c1f; background:linear-gradient(180deg, rgba(29,28,31,.863) 0%, rgba(29,28,31,.863) 50%, rgba(29,28,31,0) 97%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+/* ② 整行大写月份 DECEMBER */
+.hof-clock .hc-month { left:68px; top:123px; font-family:"SS Porter",sans-serif; font-size:53.76px; letter-spacing:0; color:rgb(29,28,31); }
+/* ③ 左侧竖排星期 FRIDAY（自下而上） */
+.hof-clock .hc-week { left:32.4px; top:305.3px; font-family:"SS Porter",sans-serif; font-size:13.333px; letter-spacing:18.1px; color:rgb(29,28,31); transform-origin:0 0; transform:rotate(-90deg); }
+/* ④ 白色 24 小时制时间 22:xx */
+.hof-clock .hc-time { left:73px; top:187px; font-family:"SS Porter",sans-serif; font-size:15.36px; letter-spacing:-.5px; color:#fff; }
+/* ⑤ 细线 */
+.hof-clock .hc-rule { left:72px; top:216px; width:61.2px; height:1.08px; background:rgb(29,28,31); border-radius:0; }
+/* 中等窗口宽度：保持同款外观等比缩小靠右上角，避免压到顶栏按钮 */
+@media (max-width:1480px) {
+  .hof-clock { top:88px; right:16px; transform:scale(.72); transform-origin:100% 0; }
+  body:has(#suspendDock:not(:empty)) .hof-clock,
+  body:has(#restoreWidget.show) .hof-clock { right:30px; }
 }
 @media (max-width:720px) {
   .hof-clock { display:none; }   /* 手机窄屏顶栏会换行，隐藏悬浮时钟避免叠压图标 */
@@ -2467,8 +2413,6 @@ body:has(#restoreWidget.show) .hof-clock { right:206px; }
 .rw-hint kbd { font-family:inherit; font-size:11px; font-weight:600; color:#fbe9b8; padding:1px 6px; margin:0 2px; border-radius:5px; background:rgba(249,231,176,.14); border:1px solid rgba(249,231,176,.36); }
 
 @media (prefers-reduced-motion: reduce) {
-  .hc-halo, .hc-orbit-ring, .hc-orbit-dot, .hc-dial-nebula, .hc-dial-stars circle { animation:none; }
-  .hc-hand-hour, .hc-hand-min, .hc-hand-sec { transition:none; }
   .radial-wheel, .rw-stage { transition:none; }
-  .hc-dial-ripple.go { animation-duration:.01s; }
+  .hof-clock { transition:none; }
 }
