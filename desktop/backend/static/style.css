@@ -1,3 +1,4 @@
+@font-face { font-family:'MaShanZheng'; src:url('/static/fonts/MaShanZheng-Regular.ttf?v=20261226') format('truetype'); font-weight:400; font-style:normal; font-display:swap; }
 @font-face { font-family:'ZhiMangXing'; src:url('/static/fonts/ZhiMangXing-Regular.ttf?v=20261226') format('truetype'); font-weight:400; font-style:normal; font-display:swap; }
 * { box-sizing: border-box; }
 :root {
@@ -83,7 +84,7 @@ body { margin:0; font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-u
 .brand { display:flex; align-items:center; gap:12px; font-weight:700; letter-spacing:.22em; font-size:15px; line-height:1.2; color:var(--text-1); justify-self:start; transition:gap .35s cubic-bezier(.2,.8,.3,1); }
 .brand .dot { width:8px; height:8px; border-radius:50%; background:var(--accent); }
 .brand-text { display:flex; flex-direction:column; align-items:flex-start; gap:3px; line-height:1.1; transition:gap .35s cubic-bezier(.2,.8,.3,1); }
-.brand-main { display:inline-block; font-family:'ZhiMangXing','STXingkai','华文行楷','STKaiti','华文楷体','KaiTi',serif; font-weight:400; letter-spacing:.06em; font-size:30px; line-height:1.15; padding-right:.06em; background:linear-gradient(180deg,#fff6dc 0%,#f7cf7a 55%,#e9a63a 100%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:#f7cf7a; filter:drop-shadow(0 1px 2px rgba(0,0,0,.55)); transition:font-size .35s cubic-bezier(.2,.8,.3,1), letter-spacing .35s; }
+.brand-main { display:inline-block; font-family:'MaShanZheng','ZhiMangXing','STXingkai','华文行楷','KaiTi',serif; font-weight:400; letter-spacing:.06em; font-size:32px; line-height:1.15; padding-right:.06em; color:#0b0b10; -webkit-text-fill-color:#0b0b10; filter:drop-shadow(0 0 1px rgba(255,255,255,.92)) drop-shadow(0 0 7px rgba(255,255,255,.62)) drop-shadow(0 0 15px rgba(255,255,255,.32)); transition:font-size .35s cubic-bezier(.2,.8,.3,1), letter-spacing .35s; }
 .brand-sub { font-family:'ZhiMangXing','STKaiti','华文楷体','KaiTi',serif; font-weight:400; letter-spacing:.1em; font-size:14px; line-height:1.15; color:#0b0b10; -webkit-text-fill-color:#0b0b10; -webkit-text-stroke:0; text-shadow:0 0 1px rgba(255,255,255,.95), 0 0 7px rgba(255,255,255,.7), 0 0 14px rgba(255,255,255,.35); transition:font-size .35s cubic-bezier(.2,.8,.3,1), letter-spacing .35s; }
 
 /* 太阳图标 */
@@ -124,7 +125,7 @@ body { margin:0; font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-u
 /* 释放特效时品牌整体展开放大，文字同步增大 */
 body.sun-active .brand { gap:14px; }
 body.sun-active .sun-icon { width:74px; height:74px; }
-body.sun-active .brand-main { font-size:34px; letter-spacing:.06em; }
+body.sun-active .brand-main { font-size:36px; letter-spacing:.06em; }
 body.sun-active .brand-sub { font-size:16px; letter-spacing:.12em; }
 
 /* 金色机甲镀层 */
@@ -1172,7 +1173,7 @@ textarea.math-edit-input{ min-height:64px; resize:vertical; line-height:1.5; dis
   .topbar { gap:6px; }
   .top-actions { gap:4px; }
   .brand { letter-spacing:.12em; font-size:17px; }
-  .brand-main { font-size:25px; }
+  .brand-main { font-size:26px; }
   .brand-sub { font-size:12px; letter-spacing:.08em; }
   .modal { padding:12px; }
   .modal-box { padding:var(--sp-5); }

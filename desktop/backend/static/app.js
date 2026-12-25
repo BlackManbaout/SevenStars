@@ -6774,12 +6774,15 @@ document.addEventListener('DOMContentLoaded', () => {
   on(document,'click',e=>{ const p=$('#mathSymPanel'); if(!p||p.style.display==='none') return; if(!e.target.closest('#mathSymPanel') && !e.target.closest('#anchorSymBtn') && !e.target.closest('#noteMathBtn')) closeMathSymPanel(); });
 
   on(document, 'keydown', e => {
-    // ===== 快捷轮盘（GTA5 风格）：Tab 唤出 / 退出；打开后鼠标滑动高亮扇区，左键或 Enter 进入；Esc 退出 =====
+    // ===== 快捷轮盘（GTA5 风格）：按住 Tab 唤出 → 滑动高亮扇区 → 松开 Tab 进入；也支持左键 / Enter 进入；Esc 取消退出 =====
     // 焦点在文本框 / 富文本编辑器里时让位给原生 Tab（缩进、切焦点），不抢键
     if(e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && !focusedTextEntry()){
       e.preventDefault();
       if(e.repeat) return;            // 按住 Tab 的自动重复不反复开关轮盘，避免闪屏与卡顿
-      toggleRadialWheel(); return;
+      if(RW_OPEN){ rwByTab = true; return; }   // 轮盘已开：Tab 不再负责关闭，松开时再提交（Esc 取消）
+      openRadialWheel();
+      rwByTab = true;                 // 标记本次轮盘由按住 Tab 唤出，松开 Tab 即确认
+      return;
     }
     if(RW_OPEN){
       e.preventDefault();
@@ -7319,6 +7322,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // 8 个扇区自正上方起顺时针：网页版 · 工作站 · 整合包 · 设置 · 推荐网页 · 音乐库 · 备忘录 · 主界面。
 // 手感：打开瞬间按鼠标当前位置直接选中；mousemove 走 rAF 节流 + 缓存舞台几何；高亮只改前后两个节点；不抢重复按键。
 let RW_OPEN = false, rwSel = -1, rwBuilt = false;
+let rwByTab = false, rwMoved = false, rwOpenX = 0, rwOpenY = 0;
 let rwSecEls = [], rwItemEls = [], rwGeo = null, rwPX = -1, rwPY = -1, rwMoveRaf = 0, rwLastTick = 0;
 const RW_REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 function isRadialWheelOpen(){ return RW_OPEN; }
@@ -7376,7 +7380,7 @@ function wheelIndexFromPoint(x,y){
   const dx=x-rwGeo.cx, dy=y-rwGeo.cy, dist=Math.hypot(dx,dy);
   if(dist < 80*rwGeo.scale) return -1;  // 中心圆盘：不选中，点一下等于取消退出
   let deg=Math.atan2(dx,-dy)*180/Math.PI; if(deg<0) deg+=360;
-  return Math.floor(((deg+22.5)%360)/45);
+  return Math.floor((deg%360)/45);   // 扇区 i 覆盖上方顺时针 45i°–45(i+1)°，与 wheelSectorPath 绘制区间一致（原先 +22.5 会让高亮比鼠标偏向下一格半格）
 }
 function paintWheelSel(i, silent){
   if(i===rwSel) return;
@@ -7390,7 +7394,7 @@ function paintWheelSel(i, silent){
   const setText=(el,txt)=>{ if(el && el.textContent!==txt) el.textContent=txt; };
   setText($('#rwHubIcon'), it?it.icon:'✦');
   setText($('#rwHubLabel'), it?it.label:'快捷轮盘');
-  setText($('#rwHubDesc'), it?it.desc:'移动鼠标选择 · 左键进入');
+  setText($('#rwHubDesc'), it?it.desc:'滑动选页 · 松开 Tab 进入 · Esc 退出');
   if(!silent && i>=0 && prev!==-2){
     const t=performance.now();
     if(t-rwLastTick>45){ rwLastTick=t; soundTick(); }   // 快速划过时合并提示音，避免连发卡顿
@@ -7401,7 +7405,7 @@ function openRadialWheel(){
   buildRadialWheel();
   const ae=document.activeElement; if(ae && ae!==document.body && ae.blur){ try{ ae.blur(); }catch(_){} }
   if(rwMoveRaf){ cancelAnimationFrame(rwMoveRaf); rwMoveRaf=0; }
-  RW_OPEN=true; rwSel=-2;
+  RW_OPEN=true; rwSel=-2; rwByTab=false; rwMoved=false; rwOpenX=rwPX; rwOpenY=rwPY;
   root.classList.add('show'); root.setAttribute('aria-hidden','false');
   refreshWheelGeo();
   // 打开瞬间鼠标已在哪个扇区就直接亮哪个扇区（不用先晃一下鼠标才响应）；落中心圆盘则不选
@@ -7411,7 +7415,7 @@ function openRadialWheel(){
 function closeRadialWheel(){
   const root=$('#radialWheel'); if(!root||!RW_OPEN) return;
   if(rwMoveRaf){ cancelAnimationFrame(rwMoveRaf); rwMoveRaf=0; }
-  RW_OPEN=false; rwSel=-2; paintWheelSel(-1, true); rwSel=-1;
+  RW_OPEN=false; rwByTab=false; rwMoved=false; paintWheelSel(-1, true); rwSel=-1;   // 先按旧 rwSel 清掉高亮，再复位（否则上一次的扇区残留 active）
   root.classList.remove('show'); root.setAttribute('aria-hidden','true');
 }
 function toggleRadialWheel(){ if(RW_OPEN) closeRadialWheel(); else openRadialWheel(); }
@@ -7435,6 +7439,7 @@ function initRadialWheel(){
   root.addEventListener('mousemove', e=>{
     if(!RW_OPEN) return;
     rwPX=e.clientX; rwPY=e.clientY;
+    if(!rwMoved && Math.hypot(rwPX-rwOpenX, rwPY-rwOpenY) >= 6) rwMoved=true;   // 真正滑动过才允许松开 Tab 提交
     if(rwMoveRaf) return;
     rwMoveRaf=requestAnimationFrame(()=>{
       rwMoveRaf=0;
@@ -7448,6 +7453,14 @@ function initRadialWheel(){
     if(rwSel>=0) activateRadialWheel(); else closeRadialWheel(); // 中心盘 / 尚未滑向扇区时点击 = 取消退出
   });
   root.addEventListener('contextmenu', e=>{ if(RW_OPEN){ e.preventDefault(); e.stopPropagation(); closeRadialWheel(); } });
+  // 松开 Tab = 确认：滑动到扇区后松手即进入对应页面；没滑动（快速点按 Tab）或落在中心盘则视为取消
+  window.addEventListener('keyup', e=>{
+    if(e.key!=='Tab' || !RW_OPEN || !rwByTab) return;
+    e.preventDefault();
+    if(rwMoved) paintWheelSel(wheelIndexFromPoint(rwPX, rwPY), true);   // 以松手瞬间指针位置为准（补上尚未执行的 rAF）
+    if(rwMoved && rwSel>=0) activateRadialWheel(); else closeRadialWheel();
+  }, true);
+  window.addEventListener('blur', ()=>{ if(RW_OPEN) closeRadialWheel(); });
   window.addEventListener('resize', ()=>{ if(RW_OPEN){ rwGeo=null; refreshWheelGeo(); paintWheelSel(wheelIndexFromPoint(rwPX,rwPY), true); } }, {passive:true});
   window.__radialWheel={ open:openRadialWheel, close:closeRadialWheel, toggle:toggleRadialWheel, isOpen:isRadialWheelOpen, items:WHEEL_ITEMS, select:(i)=>paintWheelSel(i), activate:activateRadialWheel };
 }

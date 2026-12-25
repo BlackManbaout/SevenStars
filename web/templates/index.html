@@ -7,7 +7,8 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
 <link rel="preload" href="/static/fonts/ZhiMangXing-Regular.ttf?v=20261226" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=20261225w">
+  <link rel="preload" href="/static/fonts/MaShanZheng-Regular.ttf?v=20261226" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v=20261225y">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <script src="/static/katex/katex.min.js"></script>
@@ -868,9 +869,9 @@
     </div>
     <div class="sc-group">
       <div class="sc-group-title">快捷轮盘（GTA5 式径向菜单）</div>
-      <div class="sc-row"><span class="sc-keys"><kbd>Tab</kbd></span><span class="sc-desc">唤出 / 退出快捷轮盘（网页版 · 工作站 · 整合包 · 设置 · 推荐网页 · 音乐库 · 备忘录 · 主界面）</span></div>
-      <div class="sc-row"><span class="sc-keys"><kbd>鼠标滑动</kbd> + <kbd>左键</kbd></span><span class="sc-desc">滑向扇区高亮后点击进入对应页面（也可按 Enter）</span></div>
-      <div class="sc-row"><span class="sc-keys"><kbd>Esc</kbd></span><span class="sc-desc">退出快捷轮盘（不进入任何页面）</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>按住 Tab</kbd></span><span class="sc-desc">唤出快捷轮盘（网页版 · 工作站 · 整合包 · 设置 · 推荐网页 · 音乐库 · 备忘录 · 主界面）</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>鼠标滑动</kbd> + <kbd>松开 Tab</kbd></span><span class="sc-desc">滑向扇区高亮后松开 Tab 即进入对应页面（也可左键或 Enter）</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Esc</kbd></span><span class="sc-desc">取消退出快捷轮盘（不进入任何页面）</span></div>
     </div>
     <div class="sc-group">
       <div class="sc-group-title">面板内本地键盘（壳已聚焦时）</div>
@@ -980,7 +981,7 @@
   </div>
 </div>
 
-<!-- GTA5 风格快捷轮盘：Tab 唤出，鼠标滑动高亮扇区，左键进入对应页面，Tab / Esc 退出（扇区与条目由 app.js 按 WHEEL_ITEMS 生成） -->
+<!-- GTA5 风格快捷轮盘：按住 Tab 唤出，鼠标滑动高亮扇区，松开 Tab 进入对应页面（也支持左键 / Enter），Esc 取消退出（扇区与条目由 app.js 按 WHEEL_ITEMS 生成） -->
 <div class="radial-wheel" id="radialWheel" aria-hidden="true" role="dialog" aria-label="快捷轮盘">
   <div class="rw-veil"></div>
   <div class="rw-stage" id="rwStage">
@@ -1005,10 +1006,10 @@
     <div class="rw-hub" id="rwHub">
       <div class="rw-hub-icon" id="rwHubIcon">✦</div>
       <div class="rw-hub-label" id="rwHubLabel">快捷轮盘</div>
-      <div class="rw-hub-desc" id="rwHubDesc">移动鼠标选择 · 左键进入</div>
+      <div class="rw-hub-desc" id="rwHubDesc">滑动选页 · 松开 Tab 进入 · Esc 退出</div>
     </div>
   </div>
-  <div class="rw-hint"><kbd>鼠标滑动</kbd> 选择 · <kbd>左键</kbd> 进入 · <kbd>Tab</kbd> / <kbd>Esc</kbd> 退出</div>
+  <div class="rw-hint"><kbd>按住 Tab</kbd> 滑动选择 · <kbd>松开 Tab</kbd> 进入 · <kbd>Esc</kbd> 取消</div>
 </div>
 
 <div id="goldLayer" class="gold-layer" aria-hidden="true">
@@ -1058,6 +1059,6 @@
   <button class="btn ghost sun-shell-only" id="shellHideBtn" type="button" style="display:none;">隐藏到桌面（Ctrl+Alt+S）</button>
 </div>
 
-<script src="/static/app.js?v=20261225w"></script>
+<script src="/static/app.js?v=20261225y"></script>
 </body>
 </html>
