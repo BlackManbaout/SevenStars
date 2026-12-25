@@ -6774,10 +6774,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // ===== 快捷轮盘（GTA5 风格）：Tab 唤出 / 退出；打开后鼠标滑动高亮扇区，左键或 Enter 进入；Esc 退出 =====
     // 焦点在文本框 / 富文本编辑器里时让位给原生 Tab（缩进、切焦点），不抢键
     if(e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && !focusedTextEntry()){
-      e.preventDefault(); toggleRadialWheel(); return;
+      e.preventDefault();
+      if(e.repeat) return;            // 按住 Tab 的自动重复不反复开关轮盘，避免闪屏与卡顿
+      toggleRadialWheel(); return;
     }
     if(RW_OPEN){
       e.preventDefault();
+      if(e.repeat) return;            // 轮盘开着时长按 Esc/Enter 不连发
       if(e.key === 'Escape'){ closeRadialWheel(); }
       else if(e.key === 'Enter'){ if(rwSel >= 0) activateRadialWheel(); }
       return;
@@ -7311,7 +7314,9 @@ document.addEventListener('DOMContentLoaded', () => {
 // ==================== 快捷轮盘（GTA5 风格 · Tab）与终焉时钟 ====================
 // 轮盘：Tab 唤出全屏径向菜单 → 鼠标按方向滑动高亮扇区（中心圆盘不选中）→ 左键 / Enter 进入对应页面 → Tab / Esc 退出。
 // 8 个扇区自正上方起顺时针：网页版 · 工作站 · 整合包 · 设置 · 推荐网页 · 音乐库 · 备忘录 · 主界面。
+// 手感：打开瞬间按鼠标当前位置直接选中；mousemove 走 rAF 节流 + 缓存舞台几何；高亮只改前后两个节点；不抢重复按键。
 let RW_OPEN = false, rwSel = -1, rwBuilt = false;
+let rwSecEls = [], rwItemEls = [], rwGeo = null, rwPX = -1, rwPY = -1, rwMoveRaf = 0, rwLastTick = 0;
 const RW_REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 function isRadialWheelOpen(){ return RW_OPEN; }
 const WHEEL_ITEMS = [
@@ -7336,11 +7341,12 @@ function buildRadialWheel(){
   if(rwBuilt) return;
   const secG=$('#rwSectors'), itemG=$('#rwItems'); if(!secG||!itemG) return;
   const NS='http://www.w3.org/2000/svg';
+  rwSecEls=[]; rwItemEls=[];
   WHEEL_ITEMS.forEach((it,i)=>{
     const p=document.createElementNS(NS,'path');
     p.setAttribute('d', wheelSectorPath(i));
     p.setAttribute('class','rw-sector'); p.dataset.i=String(i);
-    secG.appendChild(p);
+    secG.appendChild(p); rwSecEls.push(p);
     // 条目按扇区中线摆放在环带中段（半径 188 / 560 → 百分比定位，随舞台响应式缩放）
     const mid=(-90+(i+0.5)*45)*Math.PI/180, R=188;
     const btn=document.createElement('button');
@@ -7348,43 +7354,61 @@ function buildRadialWheel(){
     btn.style.left=(50+(R*Math.cos(mid))/5.6).toFixed(2)+'%';
     btn.style.top=(50+(R*Math.sin(mid))/5.6).toFixed(2)+'%';
     btn.innerHTML=`<span class="rw-item-icon">${it.icon}</span><span class="rw-item-label">${escapeHtml(it.label)}</span>`;
-    itemG.appendChild(btn);
+    itemG.appendChild(btn); rwItemEls.push(btn);
   });
   rwBuilt=true;
 }
-// 指针坐标 → 扇区下标（-1 = 落中心圆盘/在舞台外缘附近），360° 全方向都可滑到
+// 缓存舞台圆心与缩放（只在打开 / 窗口尺寸变化时量一次，mousemove 里不再触发布局读取）
+function refreshWheelGeo(){
+  const st=$('#rwStage'); if(!st) return false;
+  const r=st.getBoundingClientRect(), w=st.offsetWidth||r.width;
+  if(!r.width || !w) return false;
+  rwGeo={ cx:r.left+r.width/2, cy:r.top+r.height/2, scale:w/560 };
+  return true;
+}
+// 指针坐标 → 扇区下标（-1 = 落中心圆盘或外缘），360° 全方向都可滑到
 function wheelIndexFromPoint(x,y){
-  const stage=$('#rwStage'); if(!stage) return -1;
-  const r=stage.getBoundingClientRect(); if(!r.width) return -1;
-  const cx=r.left+r.width/2, cy=r.top+r.height/2;
-  const dx=x-cx, dy=y-cy, dist=Math.hypot(dx,dy), scale=r.width/560;
-  if(dist < 80*scale) return -1;  // 中心圆盘：不选中，点一下等于取消退出
+  if(x<0 && y<0) return -1;
+  if(!rwGeo && !refreshWheelGeo()) return -1;
+  const dx=x-rwGeo.cx, dy=y-rwGeo.cy, dist=Math.hypot(dx,dy);
+  if(dist < 80*rwGeo.scale) return -1;  // 中心圆盘：不选中，点一下等于取消退出
   let deg=Math.atan2(dx,-dy)*180/Math.PI; if(deg<0) deg+=360;
   return Math.floor(((deg+22.5)%360)/45);
 }
-function paintWheelSel(i){
+function paintWheelSel(i, silent){
   if(i===rwSel) return;
   const prev=rwSel; rwSel=i;
-  $$('#radialWheel .rw-sector').forEach((el,k)=>el.classList.toggle('active',k===i));
-  $$('#radialWheel .rw-item').forEach((el,k)=>el.classList.toggle('active',k===i));
+  if(rwSecEls[prev]) rwSecEls[prev].classList.remove('active');
+  if(rwSecEls[i]) rwSecEls[i].classList.add('active');
+  if(rwItemEls[prev]) rwItemEls[prev].classList.remove('active');
+  if(rwItemEls[i]) rwItemEls[i].classList.add('active');
   const root=$('#radialWheel'); if(root) root.classList.toggle('has-sel', i>=0);
   const it=i>=0?WHEEL_ITEMS[i]:null;
-  if($('#rwHubIcon')) $('#rwHubIcon').textContent=it?it.icon:'✦';
-  if($('#rwHubLabel')) $('#rwHubLabel').textContent=it?it.label:'快捷轮盘';
-  if($('#rwHubDesc')) $('#rwHubDesc').textContent=it?it.desc:'移动鼠标选择 · 左键进入';
-  if(i>=0 && prev!==-2) soundTick();
+  const setText=(el,txt)=>{ if(el && el.textContent!==txt) el.textContent=txt; };
+  setText($('#rwHubIcon'), it?it.icon:'✦');
+  setText($('#rwHubLabel'), it?it.label:'快捷轮盘');
+  setText($('#rwHubDesc'), it?it.desc:'移动鼠标选择 · 左键进入');
+  if(!silent && i>=0 && prev!==-2){
+    const t=performance.now();
+    if(t-rwLastTick>45){ rwLastTick=t; soundTick(); }   // 快速划过时合并提示音，避免连发卡顿
+  }
 }
 function openRadialWheel(){
   const root=$('#radialWheel'); if(!root) return;
   buildRadialWheel();
   const ae=document.activeElement; if(ae && ae!==document.body && ae.blur){ try{ ae.blur(); }catch(_){} }
-  RW_OPEN=true; rwSel=-2; paintWheelSel(-1);
+  if(rwMoveRaf){ cancelAnimationFrame(rwMoveRaf); rwMoveRaf=0; }
+  RW_OPEN=true; rwSel=-2;
   root.classList.add('show'); root.setAttribute('aria-hidden','false');
+  refreshWheelGeo();
+  // 打开瞬间鼠标已在哪个扇区就直接亮哪个扇区（不用先晃一下鼠标才响应）；落中心圆盘则不选
+  paintWheelSel(wheelIndexFromPoint(rwPX, rwPY), true);
   soundClick();
 }
 function closeRadialWheel(){
   const root=$('#radialWheel'); if(!root||!RW_OPEN) return;
-  RW_OPEN=false; rwSel=-2; paintWheelSel(-1); rwSel=-1;
+  if(rwMoveRaf){ cancelAnimationFrame(rwMoveRaf); rwMoveRaf=0; }
+  RW_OPEN=false; rwSel=-2; paintWheelSel(-1, true); rwSel=-1;
   root.classList.remove('show'); root.setAttribute('aria-hidden','true');
 }
 function toggleRadialWheel(){ if(RW_OPEN) closeRadialWheel(); else openRadialWheel(); }
@@ -7400,53 +7424,62 @@ function activateRadialWheel(){
 function initRadialWheel(){
   const root=$('#radialWheel'); if(!root) return;
   buildRadialWheel();
-  on(root,'mousemove',e=>{ if(RW_OPEN) paintWheelSel(wheelIndexFromPoint(e.clientX,e.clientY)); });
-  on(root,'mouseleave',()=>{ if(RW_OPEN) paintWheelSel(-1); });
-  on(root,'click',e=>{
+  // 记住鼠标位置（被动监听，不拦截任何事件）：轮盘打开瞬间即可按当前位置预选
+  const track=e=>{ rwPX=e.clientX; rwPY=e.clientY; };
+  window.addEventListener('mousemove', track, {passive:true, capture:true});
+  window.addEventListener('pointermove', track, {passive:true, capture:true});
+  // mousemove 逐帧合并：每个刷新周期最多算一次扇区
+  root.addEventListener('mousemove', e=>{
+    if(!RW_OPEN) return;
+    rwPX=e.clientX; rwPY=e.clientY;
+    if(rwMoveRaf) return;
+    rwMoveRaf=requestAnimationFrame(()=>{
+      rwMoveRaf=0;
+      if(RW_OPEN) paintWheelSel(wheelIndexFromPoint(rwPX, rwPY));
+    });
+  }, {passive:true});
+  root.addEventListener('mouseleave', ()=>{ if(RW_OPEN) paintWheelSel(-1); });
+  root.addEventListener('click', e=>{
     if(!RW_OPEN) return;
     e.preventDefault(); e.stopPropagation();
     if(rwSel>=0) activateRadialWheel(); else closeRadialWheel(); // 中心盘 / 尚未滑向扇区时点击 = 取消退出
   });
-  on(root,'contextmenu',e=>{ if(RW_OPEN){ e.preventDefault(); e.stopPropagation(); closeRadialWheel(); } });
+  root.addEventListener('contextmenu', e=>{ if(RW_OPEN){ e.preventDefault(); e.stopPropagation(); closeRadialWheel(); } });
+  window.addEventListener('resize', ()=>{ if(RW_OPEN){ rwGeo=null; refreshWheelGeo(); paintWheelSel(wheelIndexFromPoint(rwPX,rwPY), true); } }, {passive:true});
   window.__radialWheel={ open:openRadialWheel, close:closeRadialWheel, toggle:toggleRadialWheel, isOpen:isRadialWheelOpen, items:WHEEL_ITEMS, select:(i)=>paintWheelSel(i), activate:activateRadialWheel };
 }
 
-// 终焉时钟：生成 60 格刻度（每 5 格为鎏金大刻度），每秒推进秒针（回弹缓动），整分钟播一次表盘外圈涟漪
+// 终焉时钟：版式对齐桌面时钟插件（大号日号 + 月份缩写 / 竖排英文星期 / 21'36 / Dec.25 / 细金线），
+// 每 200ms 对一次秒数；整分时触发一圈鎏金涟漪；跨天时同步刷新日号、月份与星期。
 function initHofClock(){
   const root=$('#hofClock'); if(!root) return;
-  const ticks=$('#hcTicks');
-  if(ticks){
-    let s='';
-    for(let i=0;i<60;i++){
-      const major=i%5===0;
-      s+=`<line x1="32" y1="${major?'3.6':'4.8'}" x2="32" y2="${major?'8.4':'6.4'}" transform="rotate(${i*6} 32 32)" class="hc-tick${major?' hc-tick-major':''}"/>`;
-    }
-    ticks.innerHTML=s;
-  }
-  const elH=$('#hcHour'), elM=$('#hcMin'), elS=$('#hcSec'), elHM=$('#hcHM'), elSS=$('#hcSS'), elDate=$('#hcDate'), ripple=$('#hcRipple');
-  if(!elH||!elM||!elS||!elHM) return;
+  const elDay=$('#hcDay'), elMon=$('#hcMon'), elWk=$('#hcWk'), elHM=$('#hcHM'), elSS=$('#hcSS'), elDate=$('#hcDate'), ripple=$('#hcRipple');
+  if(!elHM) return;
   const pad=n=>n<10?'0'+n:''+n;
-  const WEEK=['日','一','二','三','四','五','六'];
+  const WK_CN=['日','一','二','三','四','五','六'];
+  const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  const MON_T=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const WK_EN=['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
   let lastSec=-1, lastMin=-2, lastDay=-1, started=false;
   const render=()=>{
-    const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds(), d=now.getDate();
+    const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds(), d=now.getDate(), mo=now.getMonth(), w=now.getDay();
     if(s===lastSec) return;
     lastSec=s;
     if(elSS) elSS.textContent=pad(s);
-    elHM.textContent=pad(h)+':'+pad(m);
-    elS.style.transform=`rotate(${s*6}deg)`;
+    elHM.textContent=pad(h)+"'"+pad(m);   // 与桌面插件一致：21'36 用撇号分隔时与分
     if(m!==lastMin || d!==lastDay){
       const first=!started;
       lastMin=m; lastDay=d;
-      elM.style.transform=`rotate(${(m+s/60)*6}deg)`;
-      elH.style.transform=`rotate(${(((h%12)+m/60)*30)%360}deg)`;
-      if(elDate) elDate.textContent=`${now.getMonth()+1}月${d}日 周${WEEK[now.getDay()]}`;
+      if(elDay) elDay.textContent=pad(d);
+      if(elMon) elMon.textContent=MON[mo];
+      if(elWk) elWk.textContent=WK_EN[w];
+      if(elDate) elDate.textContent=`${MON_T[mo]}.${d} · 周${WK_CN[w]}`;
       if(!first && ripple && !RW_REDUCED){ ripple.classList.remove('go'); void ripple.offsetWidth; ripple.classList.add('go'); }
       started=true;
     }
   };
   render();
-  root.classList.add('hc-ready');   // 首帧落位后再启用指针过渡，避免开场从 0 点甩到当前时间
+  root.classList.add('hc-ready');
   setInterval(render, 200);
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ lastSec=-1; render(); } });
 }
