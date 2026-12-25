@@ -7452,16 +7452,16 @@ function initRadialWheel(){
   window.__radialWheel={ open:openRadialWheel, close:closeRadialWheel, toggle:toggleRadialWheel, isOpen:isRadialWheelOpen, items:WHEEL_ITEMS, select:(i)=>paintWheelSel(i), activate:activateRadialWheel };
 }
 
-// 终焉时钟（无框悬浮 · 表盘与日期分离）：左为终焉之律者表盘，右为照参考图排版的大字第日期（25 / DECEMBER / 22:10 / Dec.25）。
+// 终焉时钟（无框悬浮 · 日期与时间拆成两处）：左上日期块（竖排星期 FRIDAY + 25 + DECEMBER）、右上终焉之律者表盘、右下时间块（22:21 + 细线 + Dec.25）。
 // 表盘：60 分刻度与 8 颗金钻时标由脚本一次生成（3/6/9/12 点为罗马数字，写在模板里）；
 // 金叶形时/分针每整分走一步并带回弹，鎏金秒针每秒走一步回弹且 59→00 顺时针越过 12 点不回摆；
 // 每 200ms 对一次秒数，整分触发一圈鎏金涟漪，跨天同步刷新日号、整行大写月份与 Dec.25。
 function initHofClock(){
   const root=$('#hofClock'); if(!root) return;
-  const elDay=$('#hcDay'), elMon=$('#hcMon'), elHM=$('#hcHM'), elDate=$('#hcDate'), ripple=$('#hcRipple');
+  const elDay=$('#hcDay'), elMon=$('#hcMon'), elWeek=$('#hcWeek'), elHM=$('#hcHM'), elDate=$('#hcDate'), ripple=$('#hcRipple');
   if(!elHM) return;
   const pad=n=>n<10?'0'+n:''+n;
-  const WK_CN=['日','一','二','三','四','五','六'];
+  const WK_EN=['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
   const MON_FULL=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
   const MON_T=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   // 60 分刻度（圆心 100,100）：每 5 分加长加粗成整点刻度
@@ -7501,7 +7501,7 @@ function initHofClock(){
     const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds(), d=now.getDate(), mo=now.getMonth(), w=now.getDay();
     if(s===lastSec) return;
     const prevSec=lastSec; lastSec=s;
-    elHM.textContent=pad(h)+':'+pad(m);   // 照参考图：22:10
+    elHM.textContent=pad(h)+':'+pad(m);   // 时间块：22:21
     // 秒针：连续累加角度（59→00 顺时针过 12 点不回摆）；首次渲染 / 切后台回来跳秒过大时直接吸附
     if(sHand){
       let snap=false;
@@ -7518,7 +7518,8 @@ function initHofClock(){
       lastMin=m; lastDay=d;
       if(elDay) elDay.textContent=pad(d);
       if(elMon) elMon.textContent=MON_FULL[mo];
-      if(elDate) elDate.textContent=`${MON_T[mo]}.${d} · 周${WK_CN[w]}`;
+      if(elWeek) elWeek.textContent=WK_EN[w];
+      if(elDate) elDate.textContent=`${MON_T[mo]}.${d}`;
       if(!first){ setHand(hHand, ((h%12)+m/60)*30, false); setHand(mHand, (m+s/60)*6, false); }
       if(!first && ripple && !RW_REDUCED){ ripple.classList.remove('go'); void ripple.getBoundingClientRect(); ripple.classList.add('go'); }
       started=true;

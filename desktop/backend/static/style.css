@@ -2347,18 +2347,32 @@ body.floating-open *::after { animation-play-state: running !important; }
 #appDetailModal .btn.primary { background:#d6d6de; border-color:#d6d6de; color:#131316; }
 #appDetailModal .sc-dir-icon { color:var(--accent-soft); }
 
-/* ==================== 终焉时钟（无框悬浮 · 表盘与日期分离） ====================
-   位置：右上角、顶栏图标组下方悬浮；无底板、无边框、无玻璃卡片，直接浮在壁纸上（仿桌面右侧时钟插件）。
-   两个独立元素：① 终焉之律者表盘（鎏金倾斜光环 + 星轨 + 星云白羽 + 罗马数字 + 金钻时标 + 金叶形三针）
-                ② 照参考图排版的大字日期（大号日号 → 整行大写月份 → 小号时间 → Dec.25）。
+/* ==================== 终焉时钟（无框悬浮 · 表盘 / 日期 / 时间三块独立） ====================
+   位置：右上角、顶栏图标组下方悬浮；无底板、无边框、无玻璃卡片，直接浮在壁纸上。
+   结构照参考图把日期和时间拆成两处（互不相连、各自独立成块）：
+     ① 日期块（表盘左侧）：左列竖排星期 FRIDAY + 大号日号 25 + 整行大写月份 DECEMBER；
+     ② 终焉之律者表盘（右上）：鎏金倾斜光环 + 星轨 + 星云白羽 + 罗马数字 + 金钻时标 + 金叶形三针；
+     ③ 时间块（表盘正下方、与表盘右缘对齐，独立一块）：大号 22:21 + 鎏金细线 + Dec.25。
+   三块按网格排版：第一行「日期块 | 表盘」，第二行「空 | 时间块」，日期与时间相隔一个表盘的斜对角。
    右侧挂起网页条 / 恢复挂件出现时整体左移让位；不拦鼠标（pointer-events:none）；窄屏隐藏。
    性能：不用 backdrop-filter；只保留 opacity / transform 的廉价动画，文字用静态渐变。 */
-.hof-clock { position:fixed; top:104px; right:28px; z-index:19; display:flex; align-items:center; gap:10px; padding:0; background:none; border:none; border-radius:0; box-shadow:none; letter-spacing:normal; font-weight:400; pointer-events:none; transition:right .28s cubic-bezier(.2,.8,.3,1); }
+.hof-clock { position:fixed; top:104px; right:28px; z-index:19; display:grid; grid-template-columns:auto auto; grid-template-rows:auto auto; column-gap:16px; row-gap:14px; align-items:center; justify-items:end; padding:0; background:none; border:none; border-radius:0; box-shadow:none; letter-spacing:normal; font-weight:400; pointer-events:none; transition:right .28s cubic-bezier(.2,.8,.3,1); }
 body:has(#suspendDock:not(:empty)) .hof-clock,
 body:has(#restoreWidget.show) .hof-clock { right:206px; }
 
-/* —— ① 终焉表盘 —— */
-.hc-dial { position:relative; flex:0 0 auto; width:190px; height:190px; display:block; }
+/* —— ① 日期块（照参考图左侧：竖排星期 + 大号 25 + DECEMBER） —— */
+.hc-dateblock { grid-column:1; grid-row:1; justify-self:end; display:flex; align-items:center; gap:12px; line-height:1; min-width:0; }
+.hc-week { writing-mode:vertical-rl; text-orientation:upright; font-family:"Bahnschrift","Segoe UI",sans-serif; font-weight:600; font-size:15px; letter-spacing:.34em; line-height:1; color:rgba(255,250,240,.86); text-shadow:0 1px 3px rgba(8,3,20,.95), 0 0 10px rgba(168,85,247,.45); white-space:nowrap; }
+.hc-stack { display:flex; flex-direction:column; align-items:flex-start; line-height:1; min-width:0; }
+.hc-day-num { font-family:"Bahnschrift","Arial Black","Segoe UI Black",Impact,sans-serif; font-weight:800; font-stretch:78%; font-size:150px; line-height:.8; letter-spacing:-.01em; font-variant-numeric:tabular-nums;
+  background:linear-gradient(178deg,#fffdf6 0%,#fbe8b4 36%,#d9b3ff 76%,#8b5cf6 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 3px 2px rgba(14,4,32,.92)) drop-shadow(0 0 16px rgba(168,85,247,.5)); }
+.hc-month { margin-top:2px; font-family:"Bahnschrift","Arial Black","Segoe UI Black",Impact,sans-serif; font-weight:800; font-stretch:82%; font-size:60px; line-height:.9; letter-spacing:.02em;
+  background:linear-gradient(178deg,#fffdf6 0%,#f9e7b0 52%,#d9b3ff 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 2px 2px rgba(14,4,32,.92)) drop-shadow(0 0 10px rgba(168,85,247,.45)); }
+
+/* —— ② 终焉表盘 —— */
+.hc-dial { grid-column:2; grid-row:1; justify-self:end; position:relative; width:248px; height:248px; display:block; }
 .hc-dial > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; display:block; }
 .hc-halo { animation:hcHalo 5.4s ease-in-out infinite; }
 .hc-halo ellipse { fill:none; stroke:url(#hcGold); stroke-width:3.4; filter:drop-shadow(0 0 4px rgba(249,231,176,.9)); }
@@ -2395,39 +2409,42 @@ body:has(#restoreWidget.show) .hof-clock { right:206px; }
 @keyframes hcDialRipple { 0%{ opacity:.9; transform:scale(.99); } 100%{ opacity:0; transform:scale(1.16); } }
 @keyframes hcHalo { 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-2.2px); } }
 @keyframes hcDash { to{ stroke-dashoffset:-160; } }
-.hc-script { position:absolute; left:-18px; bottom:-2px; z-index:3; font-style:normal; font-family:"STXingkai","华文行楷","STKaiti","KaiTi",serif; font-size:23px; font-weight:700; line-height:1; letter-spacing:.04em; white-space:nowrap; transform:rotate(-12deg); transform-origin:0 50%; color:#fff4d0; text-shadow:0 0 2px #180a30, 0 1px 2px rgba(10,4,22,.95), 0 0 10px rgba(249,231,176,.65); pointer-events:none; }
+.hc-script { position:absolute; left:-24px; bottom:-10px; z-index:3; font-style:normal; font-family:"STXingkai","华文行楷","STKaiti","KaiTi",serif; font-size:31px; font-weight:700; line-height:1; letter-spacing:.04em; white-space:nowrap; transform:rotate(-12deg); transform-origin:0 50%; color:#fff4d0; text-shadow:0 0 2px #180a30, 0 1px 2px rgba(10,4,22,.95), 0 0 10px rgba(249,231,176,.65); pointer-events:none; }
 
-/* —— ② 大字日期（照参考图：大号日号 / 整行大写月份 / 小号时间 / Dec.25，无框无底） —— */
-.hc-dateblock { position:relative; display:flex; flex-direction:column; align-items:flex-start; line-height:1; min-width:0; margin-left:-2px; }
-.hc-day-num { font-family:"Bahnschrift","Arial Black","Segoe UI Black",Impact,sans-serif; font-weight:800; font-stretch:78%; font-size:104px; line-height:.8; letter-spacing:-.01em; font-variant-numeric:tabular-nums;
-  background:linear-gradient(178deg,#fffdf6 0%,#fbe8b4 36%,#d9b3ff 76%,#8b5cf6 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+/* —— ③ 时间块（表盘正下方、与日期块分开的第二处：大号 22:21 / 鎏金细线 / Dec.25） —— */
+.hc-timeblock { grid-column:2; grid-row:2; justify-self:end; display:flex; flex-direction:column; align-items:center; line-height:1; }
+.hc-time { font-family:"Bahnschrift","Arial Black","Segoe UI Black",sans-serif; font-weight:800; font-stretch:88%; font-size:58px; letter-spacing:.02em; line-height:.92; font-variant-numeric:tabular-nums;
+  background:linear-gradient(178deg,#fffdf6 0%,#fbe8b4 46%,#d9b3ff 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
   filter:drop-shadow(0 3px 2px rgba(14,4,32,.92)) drop-shadow(0 0 14px rgba(168,85,247,.5)); }
-.hc-month { margin-top:1px; font-family:"Bahnschrift","Arial Black","Segoe UI Black",Impact,sans-serif; font-weight:800; font-stretch:82%; font-size:46px; line-height:.9; letter-spacing:.02em;
-  background:linear-gradient(178deg,#fffdf6 0%,#f9e7b0 52%,#d9b3ff 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
-  filter:drop-shadow(0 2px 2px rgba(14,4,32,.92)) drop-shadow(0 0 10px rgba(168,85,247,.45)); }
-.hc-time { margin-top:13px; font-family:"Bahnschrift","Segoe UI",sans-serif; font-weight:700; font-size:20px; letter-spacing:.04em; color:#ffffff; line-height:1; font-variant-numeric:tabular-nums; text-shadow:0 1px 3px rgba(8,3,20,.95), 0 0 10px rgba(168,85,247,.5); }
-.hc-datetxt { margin-top:6px; font-family:"Bahnschrift","Segoe UI",sans-serif; font-weight:600; font-size:13px; letter-spacing:.04em; color:rgba(243,232,255,.92); line-height:1; text-shadow:0 1px 3px rgba(8,3,20,.95), 0 0 8px rgba(168,85,247,.4); }
+.hc-rule { display:block; width:100%; height:2px; margin:11px 0 10px; border-radius:2px; background:linear-gradient(90deg,transparent,rgba(249,231,176,.35) 12%,rgba(255,247,220,.95) 50%,rgba(249,231,176,.35) 88%,transparent); box-shadow:0 0 8px rgba(249,231,176,.45); }
+.hc-datetxt { font-family:"Bahnschrift","Segoe UI",sans-serif; font-weight:700; font-size:25px; letter-spacing:.12em; padding-left:.12em; color:#ffffff; line-height:1; text-shadow:0 1px 3px rgba(8,3,20,.95), 0 0 10px rgba(168,85,247,.5); }
 @keyframes hcAura { 0%,100%{ opacity:.76; } 50%{ opacity:1; } }
 @keyframes hcTwinkle { 0%,100%{ opacity:.25; } 50%{ opacity:1; } }
 
-/* 1600 左右窗口宽度（真实壳窗 150% 缩放）：整体收紧一号，仍停靠右上角 */
+/* 1600 左右窗口宽度（真实壳窗 150% 缩放）：仍停靠右上角，整体比基准小一号（已较 v4 放大约 1.3 倍） */
 @media (max-width:1720px) {
-  .hof-clock { top:100px; right:24px; gap:8px; }
-  .hc-dial { width:166px; height:166px; }
-  .hc-day-num { font-size:90px; }
-  .hc-month { font-size:40px; }
-  .hc-time { font-size:18px; margin-top:11px; }
-  .hc-datetxt { font-size:12px; margin-top:5px; }
-  .hc-script { font-size:20px; left:-16px; bottom:0; }
+  .hof-clock { top:100px; right:24px; column-gap:14px; row-gap:12px; }
+  .hc-dateblock { gap:10px; }
+  .hc-week { font-size:13px; }
+  .hc-day-num { font-size:128px; }
+  .hc-month { font-size:52px; }
+  .hc-dial { width:218px; height:218px; }
+  .hc-time { font-size:50px; }
+  .hc-rule { margin:9px 0 8px; }
+  .hc-datetxt { font-size:22px; }
+  .hc-script { font-size:27px; left:-21px; bottom:-8px; }
 }
 @media (max-width:1180px) {
-  .hof-clock { top:92px; right:16px; gap:6px; }
-  .hc-dial { width:140px; height:140px; }
-  .hc-day-num { font-size:74px; }
-  .hc-month { font-size:33px; }
-  .hc-time { font-size:16px; margin-top:9px; }
-  .hc-datetxt { font-size:11px; margin-top:4px; }
-  .hc-script { font-size:17px; left:-13px; bottom:2px; }
+  .hof-clock { top:92px; right:16px; column-gap:12px; row-gap:10px; }
+  .hc-dateblock { gap:8px; }
+  .hc-week { font-size:11px; }
+  .hc-day-num { font-size:88px; }
+  .hc-month { font-size:36px; }
+  .hc-dial { width:150px; height:150px; }
+  .hc-time { font-size:34px; }
+  .hc-rule { margin:6px 0 6px; }
+  .hc-datetxt { font-size:15px; }
+  .hc-script { font-size:19px; left:-15px; bottom:-6px; }
 }
 @media (max-width:720px) {
   .hof-clock { display:none; }   /* 手机窄屏顶栏会换行，隐藏悬浮时钟避免叠压图标 */
