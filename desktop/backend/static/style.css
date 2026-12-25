@@ -2373,6 +2373,16 @@ body:has(#restoreWidget.show) .hof-clock { right:206px; }
 .hof-clock .hc-time { left:73px; top:187px; font-family:"SS Porter",sans-serif; font-size:15.36px; letter-spacing:-.5px; color:#fff; }
 /* ⑤ 细线 */
 .hof-clock .hc-rule { left:72px; top:216px; width:61.2px; height:1.08px; background:rgb(29,28,31); border-radius:0; }
+/* —— ② Real'sWave 钟表（同一 Rainmeter 插件包的 23'52 / Dec.25 两行黑字，粗体无衬线、纯黑） ——
+   容器 = Real'sWave 皮肤窗口逻辑矩形 left 574 / top 141 / 1103×500（right:30px；插件内文字以 X=853.5 居中，StringAlign=CenterCenter）；
+   插件原文 FontFace 方正兰亭超细黑 + StringStyle=Bold 经 GDI 合成后是极粗无衬线（实测 20'10 墨迹 137.3×38.7、笔画 ~7px），
+   用 Segoe UI Bold 复刻：时间 53px + 字距 .8px（墨迹 137×39、笔画 8px），日期 27px（墨迹 82×19）；两行各自水平居中于 853.5。 */
+.hof-wave { position:fixed; top:141px; right:30px; width:1103px; height:500px; z-index:19; pointer-events:none; }
+.hof-wave > * { position:absolute; display:block; margin:0; padding:0; font-family:"Segoe UI","Microsoft YaHei",sans-serif; font-weight:700; font-style:normal; line-height:1; white-space:nowrap; color:#000; text-shadow:none; }
+.hof-wave .hw-time { left:853.5px; top:214.3px; transform:translateX(-50%); font-size:53px; letter-spacing:.8px; }
+.hof-wave .hw-date { left:853.5px; top:278px; transform:translateX(-50%); font-size:27px; letter-spacing:0; }
+.hof-wave .hw-time, .hof-wave .hw-date { pointer-events:auto; cursor:pointer; }
+.hof-wave.is-off { display:none; }
 /* 可点击区域：只有真正看得见的文字墨迹接收点击（空白处不拦点击），点一下即隐藏并释放资源 */
 .hof-clock .hc-day-num, .hof-clock .hc-month, .hof-clock .hc-week, .hof-clock .hc-time, .hof-clock .hc-rule { pointer-events:auto; cursor:pointer; }
 /* 隐藏态：整块 display:none，定时器清零，不再占任何资源 */
@@ -2384,11 +2394,13 @@ body:has(#restoreWidget.show) .hof-clock { right:206px; }
 /* 中等窗口宽度：保持同款外观等比缩小靠右上角，避免压到顶栏按钮 */
 @media (max-width:1480px) {
   .hof-clock { top:88px; right:16px; transform:scale(.72); transform-origin:100% 0; }
+  .hof-wave { display:none; }
   body:has(#suspendDock:not(:empty)) .hof-clock,
   body:has(#restoreWidget.show) .hof-clock { right:30px; }
 }
 @media (max-width:720px) {
-  .hof-clock { display:none; }   /* 手机窄屏顶栏会换行，隐藏悬浮时钟避免叠压图标 */
+  .hof-clock { display:none; }
+  .hof-wave { display:none; }   /* 手机窄屏顶栏会换行，隐藏悬浮时钟避免叠压图标 */
   .hc-restore { display:none; }
 }
 

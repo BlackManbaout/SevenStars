@@ -6,7 +6,7 @@
 <title>七星启动器</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
-<link rel="stylesheet" href="/static/style.css?v=20261225i">
+<link rel="stylesheet" href="/static/style.css?v=20261225k">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <script src="/static/katex/katex.min.js"></script>
@@ -61,16 +61,22 @@
   </div>
 </header>
 
-<!-- 时钟（完全复刻桌面 Rainmeter 时钟插件 Jess in snow\Time and Date）：
-     整块占位逻辑像素 left 1142 / top 81 / 376×325（1707 宽视口下 right:189px; top:81px），与插件窗口完全重合；
-     只保留插件本身的 5 个元素并逐像素对齐：大号日号 25（Gobold Bold，深色竖直渐变）· 整行大写月份 DECEMBER（Porter）· 左侧竖排星期 FRIDAY（Porter，逆时针 90°）· 白色 24 小时制 22:xx（Porter）· 细线。
-     点击任一看得见的文字即隐藏时钟并释放资源（停掉定时器、整块 display:none），隐藏状态记入 localStorage；隐藏后右上角留一个极淡的 ◷ 小按钮，点一下恢复走时。 -->
+<!-- 时钟（两块均复刻桌面 Rainmeter 插件 Jess in snow 的钟表）：
+     ① 右上 · Time and Date 整块占位逻辑像素 left 1142 / top 81 / 376×325（1707 宽视口下 right:189px; top:81px），与插件窗口重合：
+        大号日号 25（Gobold Bold，深色竖直渐变）· 整行大写月份 DECEMBER（Porter）· 左侧竖排星期 FRIDAY（Porter，逆时针 90°）· 白色 24 小时制 22:xx（Porter）· 细线。
+     ② 右下 · Real'sWave 钟表（同一插件包里 Format=%H'%M / %b.%d 的两行黑字，插件粗体无衬线 → Segoe UI Bold 复刻）：
+        插件窗口逻辑矩形 left 574 / top 141 / 1103×500（right:30px），两行各自居中于窗口内 X=853.5：大号时间 00'10（53px，墨迹盒 137×39 匹配插件 137.3×38.7）· 小号日期 Dec.26（27px，墨迹盒 82×19 匹配插件 82×20）。
+     点击任一看得见的文字即把两块一起隐藏并释放资源（停掉定时器、整块 display:none），隐藏状态记入 localStorage；隐藏后右上角留一个极淡的 ◷ 小按钮，点一下恢复走时。 -->
 <div class="hof-clock" id="hofClock" title="点击隐藏时钟（释放资源）">
   <span class="hc-day-num" id="hcDay">25</span>
   <span class="hc-month" id="hcMon">DECEMBER</span>
   <span class="hc-week" id="hcWeek" aria-hidden="true">FRIDAY</span>
   <span class="hc-time" id="hcHM">22:10</span>
   <i class="hc-rule" aria-hidden="true"></i>
+</div>
+<div class="hof-wave" id="hofWave" title="点击隐藏时钟（释放资源）">
+  <span class="hw-time" id="hwHM" aria-hidden="true">0'00</span>
+  <span class="hw-date" id="hwDate" aria-hidden="true">Dec.26</span>
 </div>
 <button class="hc-restore" id="hcRestore" type="button" title="显示时钟" aria-label="显示时钟" hidden>◷</button>
 
@@ -1060,6 +1066,6 @@
   <button class="btn ghost sun-shell-only" id="shellHideBtn" type="button" style="display:none;">隐藏到桌面（Ctrl+Alt+S）</button>
 </div>
 
-<script src="/static/app.js?v=20261225i"></script>
+<script src="/static/app.js?v=20261225k"></script>
 </body>
 </html>

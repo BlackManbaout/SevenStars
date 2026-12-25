@@ -7452,17 +7452,20 @@ function initRadialWheel(){
   window.__radialWheel={ open:openRadialWheel, close:closeRadialWheel, toggle:toggleRadialWheel, isOpen:isRadialWheelOpen, items:WHEEL_ITEMS, select:(i)=>paintWheelSel(i), activate:activateRadialWheel };
 }
 
-// 时钟（完全复刻桌面 Rainmeter 插件 Jess in snow\Time and Date）：
-// 只维护插件本身的 4 个动态量：日号 25、整行大写月份 DECEMBER、竖排星期 FRIDAY、白色 24 小时制 22:xx（小时不补零、分钟两位）；细线是静态的。
-// 点击任一看得见的文字 → 隐藏并释放资源（停掉定时器、整块 display:none，隐藏状态记入 localStorage）；
+// 时钟（两块均复刻桌面 Rainmeter 插件 Jess in snow）：
+// ① 右上 Time and Date：日号 25、整行大写月份 DECEMBER、竖排星期 FRIDAY、白色 24 小时制 22:xx（小时不补零、分钟两位）；
+// ② 右下 Real'sWave：Format=%H'%M 的大号时间 00'10 + Format=%b.%d 的小号日期 Dec.26。
+// 点击任一看得见的文字 → 两块一起隐藏并释放资源（停掉定时器、整块 display:none，隐藏状态记入 localStorage）；
 // 隐藏后右上角出现极淡的 ◷ 按钮，点一下恢复走时。
 function initHofClock(){
-  const root=$('#hofClock'); if(!root) return;
+  const root=$('#hofClock'), wave=$('#hofWave'); if(!root) return;
   const elDay=$('#hcDay'), elMon=$('#hcMon'), elWeek=$('#hcWeek'), elHM=$('#hcHM'), restoreBtn=$('#hcRestore');
+  const elWTime=$('#hwHM'), elWDate=$('#hwDate');
   if(!elHM) return;
   const pad=n=>n<10?'0'+n:''+n;
   const WK_EN=['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
   const MON_FULL=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+  const MON_ABBR=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   let timer=null, lastKey='', off=false;
   const render=()=>{
     if(off) return;
@@ -7470,11 +7473,15 @@ function initHofClock(){
     const key=d+'|'+h+'|'+m;
     if(key===lastKey) return;
     lastKey=key;
-    const hm=h+':'+pad(m);   // 照插件 "%#H:%M"：小时不补零、分钟两位
+    const hm=h+':'+pad(m);       // Time and Date：照插件 "%#H:%M"：小时不补零、分钟两位
     if(elHM.textContent!==hm) elHM.textContent=hm;
     if(elDay && elDay.textContent!==pad(d)) elDay.textContent=pad(d);
     if(elMon && elMon.textContent!==MON_FULL[now.getMonth()]) elMon.textContent=MON_FULL[now.getMonth()];
     if(elWeek && elWeek.textContent!==WK_EN[now.getDay()]) elWeek.textContent=WK_EN[now.getDay()];
+    const wt=pad(h)+"'"+(m<10?'0'+m:''+m);   // Real'sWave：照插件 "%H'%M"
+    if(elWTime && elWTime.textContent!==wt) elWTime.textContent=wt;
+    const wd=MON_ABBR[now.getMonth()]+'.'+pad(d);   // Real'sWave：照插件 "%b.%d"
+    if(elWDate && elWDate.textContent!==wd) elWDate.textContent=wd;
   };
   const stop=()=>{ if(timer){ clearInterval(timer); timer=null; } };
   // 隐藏：停表 + 整块 display:none
@@ -7482,21 +7489,25 @@ function initHofClock(){
     if(off) return;
     off=true; stop();
     root.classList.add('is-off');
+    if(wave) wave.classList.add('is-off');
     if(restoreBtn) restoreBtn.hidden=false;
     try{ localStorage.setItem('ssClockOff','1'); }catch(e){}
   };
   // 恢复：重建定时器、立即补一次渲染
   const show=()=>{
-    if(off===false && !root.classList.contains('is-off')) return;
+    if(!off && !root.classList.contains('is-off')) return;
     off=false;
     root.classList.remove('is-off');
+    if(wave) wave.classList.remove('is-off');
     if(restoreBtn) restoreBtn.hidden=true;
     try{ localStorage.removeItem('ssClockOff'); }catch(e){}
     lastKey='';
     render();
     if(!timer) timer=setInterval(render, 1000);
   };
-  root.addEventListener('click', e=>{ e.stopPropagation(); hide(); });        // 只有文字墨迹接收点击（CSS pointer-events:auto），空白处照常穿透
+  const onHideClick = e=>{ e.stopPropagation(); hide(); };   // 只有文字墨迹接收点击（CSS pointer-events:auto），空白处照常穿透
+  root.addEventListener('click', onHideClick);
+  if(wave) wave.addEventListener('click', onHideClick);
   if(restoreBtn) restoreBtn.addEventListener('click', e=>{ e.stopPropagation(); show(); });
   let offAtStart=false; try{ offAtStart = localStorage.getItem('ssClockOff')==='1'; }catch(e){}
   if(offAtStart) hide(); else { render(); timer=setInterval(render, 1000); }
