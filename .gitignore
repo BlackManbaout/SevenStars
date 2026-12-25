@@ -40,3 +40,5 @@ desktop/tools/we_incoming/
 Thumbs.db
 .idea/
 .vscode/
+
+*.zip
