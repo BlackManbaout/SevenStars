@@ -6,7 +6,7 @@
 <title>七星启动器</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
-<link rel="stylesheet" href="/static/style.css?v=20261225c">
+<link rel="stylesheet" href="/static/style.css?v=20261225d">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <script src="/static/katex/katex.min.js"></script>
@@ -61,59 +61,71 @@
   </div>
 </header>
 
-<!-- 终焉时钟：右上角悬浮。版式照桌面右侧时钟插件（大号日号 + 月份缩写 / 竖排英文星期 / 21'36 / Dec.25）；
-     左侧为《崩坏3》琪亚娜「终焉之律者」紫金表盘：星轨外环、鎏金刻度、三根指针（秒针带回弹）、整分鎏金涟漪，白羽墨迹「终焉」与星尘点缀 -->
+<!-- 终焉时钟（无框悬浮 · 表盘与日期分离，两处位置对应参考图）：
+     左·终焉之律者表盘：头顶鎏金倾斜光环、星轨外环、星云星空、罗马数字 XII / III / VI / IX、60 分刻度、金钻时标、金叶形三针、白羽与行楷「终焉」、环底弧字 HERRSCHER OF FINALITY；
+     右·桌面时钟插件版式的大字日期（无底板、无边框、直接浮在壁纸上）：大号日号 25 → 整行大写月份 DECEMBER → 小号时间 22:10 → Dec.25 -->
 <div class="hof-clock" id="hofClock" title="终焉时钟">
-  <span class="hc-aura" aria-hidden="true"></span>
-  <span class="hc-feather" aria-hidden="true">
-    <svg viewBox="0 0 64 72">
-      <defs>
-        <linearGradient id="hcFeatherFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fffdf6"/><stop offset="40%" stop-color="#fbe9b8"/><stop offset="76%" stop-color="#d8b4fe"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient>
-        <linearGradient id="hcFeatherQuill" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff7dc"/><stop offset="100%" stop-color="#a855f7"/></linearGradient>
-      </defs>
-      <path class="hc-feather-vane" d="M57 4C43 7 30 17 22 29C15 40 10 50 6 68C12 56 19 46 27 38C30 45 27 53 23 60C31 50 38 39 44 28C49 18 53 10 57 4Z"/>
-      <path class="hc-feather-quill" d="M58 3C50 12 40 26 28 42C21 51 13 61 5 69"/>
-    </svg>
-  </span>
-  <em class="hc-script" aria-hidden="true">终焉</em>
   <span class="hc-dial" aria-hidden="true">
-    <svg viewBox="0 0 120 120">
+    <svg viewBox="0 0 200 200">
       <defs>
-        <radialGradient id="hcDialHalo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#a855f7" stop-opacity=".5"/><stop offset="62%" stop-color="#7c3aed" stop-opacity=".22"/><stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/></radialGradient>
-        <radialGradient id="hcDialBg" cx="50%" cy="42%" r="64%"><stop offset="0%" stop-color="#4a2588" stop-opacity=".97"/><stop offset="56%" stop-color="#221246" stop-opacity=".97"/><stop offset="100%" stop-color="#0c061e" stop-opacity=".98"/></radialGradient>
-        <linearGradient id="hcDialRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff7dc"/><stop offset="30%" stop-color="#f9e7b0"/><stop offset="64%" stop-color="#c084fc"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient>
-        <linearGradient id="hcDialHand" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#c084fc"/><stop offset="52%" stop-color="#f9e7b0"/><stop offset="100%" stop-color="#fffdf2"/></linearGradient>
-        <linearGradient id="hcDialSec" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#7c3aed"/><stop offset="100%" stop-color="#f0abfc"/></linearGradient>
+        <radialGradient id="hcDialBg" cx="50%" cy="40%" r="68%"><stop offset="0%" stop-color="#3d1e73" stop-opacity=".95"/><stop offset="52%" stop-color="#1d0f40" stop-opacity=".95"/><stop offset="100%" stop-color="#0b0620" stop-opacity=".96"/></radialGradient>
+        <radialGradient id="hcNebula" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#c084fc" stop-opacity=".5"/><stop offset="55%" stop-color="#7c3aed" stop-opacity=".18"/><stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/></radialGradient>
+        <linearGradient id="hcGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff7dc"/><stop offset="34%" stop-color="#f9e7b0"/><stop offset="68%" stop-color="#e7b45a"/><stop offset="100%" stop-color="#fff0c0"/></linearGradient>
+        <linearGradient id="hcGoldV" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff7dc"/><stop offset="46%" stop-color="#f5d27a"/><stop offset="100%" stop-color="#b9782a"/></linearGradient>
+        <linearGradient id="hcHandGold" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#c98b32"/><stop offset="50%" stop-color="#f9e7b0"/><stop offset="100%" stop-color="#fffdf2"/></linearGradient>
+        <linearGradient id="hcFeatherFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="52%" stop-color="#f3e8ff"/><stop offset="100%" stop-color="#c084fc"/></linearGradient>
+        <path id="hcArcPath" d="M 23.5 153.5 A 94 94 0 0 0 176.5 153.5"/>
       </defs>
-      <circle class="hc-dial-halo" cx="60" cy="60" r="60" fill="url(#hcDialHalo)"/>
-      <circle class="hc-dial-orbit" cx="60" cy="60" r="58.4"/>
-      <circle class="hc-dial-face" cx="60" cy="60" r="44.6" fill="url(#hcDialBg)"/>
-      <circle class="hc-dial-rim" cx="60" cy="60" r="44.6" stroke="url(#hcDialRim)"/>
+      <!-- 头顶鎏金倾斜光环（终焉之律者标志） -->
+      <g class="hc-halo">
+        <ellipse cx="100" cy="14.5" rx="45" ry="11.5" transform="rotate(-9 100 14.5)"/>
+        <path class="hc-halo-star" d="M0 -5.6 L1.5 -1.5 L5.6 0 L1.5 1.5 L0 5.6 L-1.5 1.5 L-5.6 0 L-1.5 -1.5 Z" transform="translate(55.5 21.5) rotate(-9)"/>
+        <path class="hc-halo-star" d="M0 -4.2 L1.2 -1.2 L4.2 0 L1.2 1.2 L0 4.2 L-1.2 1.2 L-4.2 0 L-1.2 -1.2 Z" transform="translate(146 9.5) rotate(-9)"/>
+      </g>
+      <!-- 星轨外环 -->
+      <g class="hc-orbit">
+        <circle class="hc-orbit-ring" cx="100" cy="100" r="92"/>
+        <circle class="hc-orbit-dot" cx="100" cy="8" r="2.1"/>
+        <circle class="hc-orbit-dot" cx="192" cy="100" r="1.5"/>
+        <circle class="hc-orbit-dot" cx="8" cy="100" r="1.5"/>
+        <circle class="hc-orbit-dot" cx="100" cy="192" r="1.5"/>
+      </g>
+      <!-- 表盘本体：星空底色 + 星云 + 白羽 -->
+      <circle class="hc-dial-face" cx="100" cy="100" r="77" fill="url(#hcDialBg)"/>
+      <circle class="hc-dial-nebula" cx="72" cy="126" r="58" fill="url(#hcNebula)"/>
+      <g class="hc-dial-stars">
+        <circle cx="72" cy="56" r="1"/><circle cx="121" cy="45" r="1.3"/><circle cx="139" cy="64" r=".9"/><circle cx="61" cy="84" r="1"/>
+        <circle cx="131" cy="99" r=".8"/><circle cx="110" cy="131" r="1.1"/><circle cx="86" cy="137" r=".8"/><circle cx="66" cy="112" r=".8"/>
+        <circle cx="100" cy="70" r=".8"/><circle cx="147" cy="118" r=".9"/>
+      </g>
+      <path class="hc-dial-feather" d="M84 146 C71 137 60 120 60 102 C74 106 86 116 93 130 C95 137 92 143 84 146 Z"/>
+      <circle class="hc-rim" cx="100" cy="100" r="77"/>
+      <circle class="hc-rim-in" cx="100" cy="100" r="72.5"/>
+      <circle class="hc-rim-hair" cx="100" cy="100" r="47"/>
+      <!-- 60 分刻度（脚本生成）、八颗金钻时标（脚本生成）、四个罗马数字 -->
       <g class="hc-dial-ticks" id="hcTicks"></g>
-      <g class="hc-dial-orbit-star"><circle cx="60" cy="1.6" r="2"/><circle cx="118.4" cy="60" r="1.3"/><circle cx="60" cy="118.4" r="1.3"/><circle cx="1.6" cy="60" r="1.3"/></g>
-      <g class="hc-hand hc-hand-hour" id="hcHandHour"><line x1="60" y1="62" x2="60" y2="33"/></g>
-      <g class="hc-hand hc-hand-min" id="hcHandMin"><line x1="60" y1="64" x2="60" y2="19"/></g>
-      <g class="hc-hand hc-hand-sec" id="hcHandSec"><line x1="60" y1="73" x2="60" y2="13"/><circle cx="60" cy="78" r="1.9"/></g>
-      <circle class="hc-dial-hub" cx="60" cy="60" r="4.4"/>
-      <circle class="hc-dial-hub-dot" cx="60" cy="60" r="1.7"/>
+      <g class="hc-studs" id="hcStuds"></g>
+      <text class="hc-num" x="100" y="46">XII</text>
+      <text class="hc-num" x="155" y="100">III</text>
+      <text class="hc-num" x="100" y="154">VI</text>
+      <text class="hc-num" x="45" y="100">IX</text>
+      <text class="hc-arc"><textPath href="#hcArcPath" startOffset="50%" text-anchor="middle">HERRSCHER OF FINALITY</textPath></text>
+      <!-- 金叶形时针 / 分针、鎏金秒针（尾端菱形配重）、紫晶轴心 -->
+      <g class="hc-hand hc-hand-hour" id="hcHandHour"><path d="M100 54 L104.6 92 L100 101 L95.4 92 Z"/></g>
+      <g class="hc-hand hc-hand-min" id="hcHandMin"><path d="M100 30 L103.3 88 L100 101 L96.7 88 Z"/></g>
+      <g class="hc-hand hc-hand-sec" id="hcHandSec"><line x1="100" y1="116" x2="100" y2="30"/><path class="hc-sec-tail" d="M100 112 L102.4 119 L100 123.5 L97.6 119 Z"/></g>
+      <circle class="hc-hub" cx="100" cy="100" r="5.8"/>
+      <circle class="hc-hub-gem" cx="100" cy="100" r="2.6"/>
+      <circle class="hc-dial-ripple" id="hcRipple" cx="100" cy="100" r="79"/>
     </svg>
+    <em class="hc-script" aria-hidden="true">终焉</em>
   </span>
-  <span class="hc-day-block">
-    <span class="hc-day-num" id="hcDay">--</span>
-    <span class="hc-day-side">
-      <b class="hc-mon" id="hcMon">---</b>
-      <i class="hc-wk" id="hcWk">------</i>
-    </span>
+  <span class="hc-dateblock">
+    <span class="hc-day-num" id="hcDay">25</span>
+    <span class="hc-month" id="hcMon">DECEMBER</span>
+    <span class="hc-time" id="hcHM">22:10</span>
+    <span class="hc-datetxt" id="hcDate">Dec.25</span>
   </span>
-  <span class="hc-read">
-    <span class="hc-tag"><span>终焉</span><i>✦</i><span class="hc-fin">律者</span></span>
-    <span class="hc-time"><span class="hc-hm" id="hcHM">--'--</span><span class="hc-sec" id="hcSS">--</span></span>
-    <span class="hc-rule" aria-hidden="true"></span>
-    <span class="hc-date" id="hcDate">---.-- · 周-</span>
-  </span>
-  <i class="hc-star hc-star-1" aria-hidden="true">✦</i>
-  <i class="hc-star hc-star-2" aria-hidden="true">✧</i>
-  <span class="hc-ripple" id="hcRipple" aria-hidden="true"></span>
 </div>
 
 <main class="main">
@@ -1102,6 +1114,6 @@
   <button class="btn ghost sun-shell-only" id="shellHideBtn" type="button" style="display:none;">隐藏到桌面（Ctrl+Alt+S）</button>
 </div>
 
-<script src="/static/app.js?v=20261225c"></script>
+<script src="/static/app.js?v=20261225d"></script>
 </body>
 </html>
