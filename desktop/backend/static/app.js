@@ -222,6 +222,8 @@ function lowerShell(){ if(!anyModalOpen() && !$('#webviewPanel').classList.conta
 function openRename(opts){ renameCtx=opts; const h=$('#renameModal h2'); if(h) h.textContent=opts.title||'修改名称'; if($('#renameInput')) $('#renameInput').value=opts.name||''; openModal('#renameModal'); }
 function openModal(sel){ const el=typeof sel==='string'?$(sel):sel; if(el){ _modalZTop+=1; el.style.zIndex=_modalZTop; // 面板重新打开即脱离挂起态：清掉残留的同面板挂起条目，避免右键被判 dup 而跳过
   if(suspendedPanels.some(p=>p.el===el)){ suspendedPanels=suspendedPanels.filter(p=>p.el!==el); renderRightDock(); }
+  // 软件中心每次打开都回到分类层的快捷键导航态，清掉上次残留的卡片高亮/索引，避免回车误启别的软件
+  if(el.id==='softwareModal'){ kbArea['software']='tabs'; delete kbFocusIdx['sw-cat']; delete kbFocusIdx['sw-mine']; delete kbFocusIdx['software']; }
   el.classList.add('show'); raiseShell(); if(window.__syncDeckState) window.__syncDeckState(); } }
 function closeModal(el){ if(!el) return; el.classList.remove('show');
   // 释放弹窗内残留的 DOM 焦点与快捷键高亮圈：弹窗关掉后回车/空格不会再点到已隐藏的按钮，也不会把焦点圈带到别的页面
@@ -243,6 +245,8 @@ function topOpenPanel(){
   const ai=$('#aiPanel'); if(ai&&ai.classList.contains('show')) return ai;
   return null;
 }
+// 某弹窗 / 面板是否是当前最顶层浮层：子弹窗（添加软件 / 目录扫描 / 消息框等）盖在上面时，快捷键不再作用于底层面板
+function isTopPanel(id){ const t=topOpenPanel(); return !!(t && t.id===id); }
 function calcAge(b){ if(!b) return ''; const p=String(b).split('-').map(Number); if(p.length!==3||p.some(isNaN)) return ''; const [y,m,d]=p,t=new Date(); let a=t.getFullYear()-y; const tm=t.getMonth()+1,td=t.getDate(); if(tm<m||(tm===m&&td<d)) a--; return a>=0?a+' 岁':''; }
 let msgTimer=null;
 function confirmDialog(title, body, onConfirm, confirmText){
@@ -4725,7 +4729,10 @@ function renderSoftCatTabs() {
       });
       b.appendChild(del);
     }
-    on(b, 'click', () => { $$('#swCatTabs .tab, #swMineTabs .tab').forEach(t => t.classList.remove('active')); b.classList.add('active'); softwareCat = id; renderSoftware(); soundClick(); });
+    on(b, 'click', (ev) => { $$('#swCatTabs .tab, #swMineTabs .tab').forEach(t => t.classList.remove('active')); b.classList.add('active'); softwareCat = id; renderSoftware(); soundClick();
+      // 鼠标点分类 tab 时退出快捷键导航态：清掉卡片高亮与旧索引，避免之后按回车又启动列表里的某张卡片
+      if(ev && ev.isTrusted && ev.detail>0){ kbArea['software']='tabs'; delete kbFocusIdx['software']; delete kbFocusIdx['sw-cat']; delete kbFocusIdx['sw-mine']; const sm=$('#softwareModal'); if(sm) sm.querySelectorAll('.kb-focus').forEach(x=>x.classList.remove('kb-focus')); }
+    });
     container.appendChild(b);
   };
   mk(tabs, 'all', '全部', softwareCat === 'all', true);
@@ -5918,6 +5925,13 @@ function setupClickOutside() {
   // 避免焦点残留在按钮上，之后按回车 / 空格重复激活已点过的按钮，或与全局快捷键叠加
   document.addEventListener('click', function(e){
     if(!e.detail) return;
+    // 鼠标在软件中心里操作（点卡片 / 按钮 / 分类）即退出快捷键导航态：清掉卡片高亮与索引，
+    // 避免"点完按钮再按回车/方向键"时又叠上快捷键动作、误启后台列表里的某张卡片
+    const sw = e.target && e.target.closest && e.target.closest('#softwareModal');
+    if(sw && e.isTrusted){
+      kbArea['software']='tabs'; delete kbFocusIdx['software']; delete kbFocusIdx['sw-cat']; delete kbFocusIdx['sw-mine'];
+      sw.querySelectorAll('.kb-focus').forEach(x=>x.classList.remove('kb-focus'));
+    }
     const ctrl = e.target && e.target.closest && e.target.closest('button, a[href], summary, [role="button"]');
     if(!ctrl) return;
     setTimeout(()=>{ try{ if(document.activeElement === ctrl) ctrl.blur(); }catch(_){} }, 0);
@@ -5935,8 +5949,13 @@ function setupClickOutside() {
   // 点面板外的壁纸空白：挂起当前栈顶面板（保留状态进右栏）；点面板内、主界面控件、右栏条目不触发
   on(document, 'click', function(e){
     const top=topOpenPanel(); if(!top) return;
-    if(e.target.closest('.modal.show,#webviewPanel,#aiPanel')) return;
-    if(e.target.closest('.topbar,.side-dock,.side-dock-right,.suspend-dock,.top-actions,.search-bar-wrap,.site-card,.rec-item,.sort-item,.note-item,.dock-btn,.app-dock-btn,.suspend-item,.hub-btn,.sun-menu,.ctx-menu,.user-tip,.hub-pop,#restoreWidget,.math-sym-panel,#searchResults,#messageModal,.card')) return;
+    const tgt=e.target;
+    // 点击目标在本次点击处理中已被重渲染摘出 DOM（如软件中心点分类 tab 后立即重建标签行）：
+    // 此时 closest 找不到所在弹窗，不能再按"点了空白"处理，否则会误把整个面板挂起关掉
+    if(tgt && tgt.nodeType===1 && tgt.isConnected===false) return;
+    // 来自任意弹窗（含刚被关闭的子弹窗，如添加软件 / 目录扫描的关闭、取消按钮）或网页面板内部：不算点空白
+    if(tgt && tgt.closest && tgt.closest('.modal,#webviewPanel,#aiPanel')) return;
+    if(tgt.closest('.topbar,.side-dock,.side-dock-right,.suspend-dock,.top-actions,.search-bar-wrap,.site-card,.rec-item,.sort-item,.note-item,.dock-btn,.app-dock-btn,.suspend-item,.hub-btn,.sun-menu,.ctx-menu,.user-tip,.hub-pop,#restoreWidget,.math-sym-panel,#searchResults,#messageModal,.card')) return;
     suspendPanel(top);
   });
   on(document, 'click', function(e){
@@ -6788,8 +6807,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // 隐藏 / 恢复全部图标（聚焦兜底；未聚焦时由主进程全局键转发 toggle-icons）
     if(e.ctrlKey && e.shiftKey && key==='h'){ e.preventDefault(); if(window.__toggleIcons) window.__toggleIcons(); return; }
 
-    // 场景一：内嵌网页面板 —— A/D 在标签页之间左右切换（即时生效，免回车）
-    if($('#webviewPanel') && $('#webviewPanel').classList.contains('show')){
+    // 场景一：内嵌网页面板 —— A/D 在标签页之间左右切换（即时生效，免回车）；仅当它是当前最顶层浮层时生效
+    if(isTopPanel('webviewPanel')){
       const tabs = [...document.querySelectorAll('#wvTabs button')];
       if(kbFocusIdx['wv']===undefined){
         const cur = tabs.findIndex(b=>b.classList.contains('primary'));
@@ -6805,7 +6824,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // 场景二：设置弹窗 —— 顶部标签 / 单个·分组 / 声音行（W/S 纵向切组，A/D 组内左右）→ 筛选标签 →(分组) 分组钮(WSAD 四向) → 壁纸条目；Enter 选中
-    if($('#settingsModal') && $('#settingsModal').classList.contains('show')){
+    // 仅当设置弹窗是最顶层时生效：壁纸池选择 / 消息确认等子弹窗打开时快捷键不穿透到背后的设置页
+    if(isTopPanel('settingsModal')){
       const topTabs = [...document.querySelectorAll('#settingsModal .tab')].filter(el=>el.getClientRects().length>0);
       const modeBtns = [...document.querySelectorAll('#settingsModal .mode-btn')].filter(el=>el.getClientRects().length>0);
       const soundRow = [...document.querySelectorAll('#tab-wallpaper .wall-sound-row')].filter(el=>el.offsetParent);
@@ -6908,7 +6928,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // 场景三：菜单弹窗 —— 主标签/分类横排 A/D，条目纵列 W/S；S 下移、W 回退；Enter 仅打开
-    if($('#menuModal') && $('#menuModal').classList.contains('show')){
+    if(isTopPanel('menuModal')){
       const recItems=[...document.querySelectorAll('#recList .rec-item')];
       const mineItems=[...document.querySelectorAll('#mineWebList .rec-item')];
       const cols={rec:recItems, mine:mineItems};
@@ -6976,7 +6996,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // 场景四：软件中心弹窗 —— 主分类行 / 子标签行(喜欢·收藏) / 卡片 三层；横排 A/D，纵向 W/S，Enter 打开
-    if($('#softwareModal') && $('#softwareModal').classList.contains('show')){
+    // 仅当软件中心是最顶层时生效：添加软件 / 目录扫描 / 消息确认等子弹窗打开时，A/D/S/W/Enter 不再作用于背后的软件中心
+    if(isTopPanel('softwareModal')){
       const tabs = [...document.querySelectorAll('#swCatTabs .tab')];
       const mine = [...document.querySelectorAll('#swMineTabs .tab')];
       const cards = [...document.querySelectorAll('#softwareList .site-card')];
