@@ -288,7 +288,14 @@ python desktop\scripts\assemble_clean.py --src "<现有运行包根>" --dst "dis
 
 - 后端已按基础层 + 23 个按域 Blueprint 完成模块化拆分（app.py 6545 → 2551 行，路由恒定 129 条，依赖单向无环）；剩余绑 `data` dict / datastore 门面 / Win32 壳态的中高耦合簇（icon、software、wallpapers、uploads 去重、office/netdisk 扫描等）仍留 app，待门面收拢后再拆。`static/app.js` 仍是大体量前端单文件。
 - 安全加固已随本轮重新构建进入后端 `SevenStarsBackend.exe`、`picker_daemon.exe` 与 `app.asar`；Electron 壳 `七星启动器.exe` 沿用旧包二进制，未重新走 electron-builder 打包。产物目前仅通过后端 `--diag` 冒烟，完整 GUI 启动回归尚待在解压后的干净包内实测。
-- `tests/` 目前覆盖安全模块；窗口层级、注册表定位等强 Windows 耦合逻辑尚未补自动化测试。
+- `tests/` 覆盖安全模块（sanitize / 回环校验）与边界加固（`test_robustness.py`：收藏 URL 协议白名单、非字符串字段）；窗口层级、注册表定位等强 Windows 耦合逻辑尚未补自动化测试。
+
+## v1.0.7 说明（2026-12-26）
+
+- **UI**：左上角「七星」改为黑色毛笔楷书 *Ma Shan Zheng*（32px、墨黑 `#0b0b10` + 白色柔光），小字改用行书 *Zhi Mang Xing* 墨黑；两款字体本地内置（SIL OFL），并保留白色柔光提升深色壁纸可读性。Tab 快捷轮盘改为「按住 Tab 唤出 → 滑动高亮 → 松开 Tab 进入」，Esc 取消且松开不误触。
+- **边界加固**：收藏仅接受 `http/https`（拒绝 `javascript:` / `data:` / `file:` 等）；笔记、文件夹、提醒、剪贴板接口对非法 JSON / 非字符串字段返回 400 或强转，不再 500；恶意富文本继续白名单清洗。
+- **离线与首屏**：Cropper.js 由 cdnjs 外链改为内置 `static/vendor/cropper/`，页面零外部请求，断网/代理环境不卡加载。
+- **实测（本机，Werkzeug 后端）**：61 项功能 / 边界 / 性能测试全通过，17 项单元测试通过；所有 GET 接口中位耗时 1.6–126 ms（最慢 `/api/docs` 126 ms），16 并发 96 请求全部 200（p95 364 ms，约 90 req/s）；真实页面首次加载 DOMContentLoaded ≈ 0.53 s、可交互 ≈ 0.71 s，二次加载 ≈ 0.43 s，均低于 1 s，无需性能改造。
 
 ## 许可
 

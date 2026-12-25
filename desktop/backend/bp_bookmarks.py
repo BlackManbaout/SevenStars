@@ -19,6 +19,20 @@ from datastore import load_data, save_data
 bookmarks_bp = Blueprint('bookmarks', __name__)
 
 
+def _safe_web_url(raw):
+    """收藏只接受 http/https 网址（拒绝 javascript: / data: / file: 等危险协议）。"""
+    url = web_utils._normalize_url(str(raw or ''))
+    if not url:
+        return ''
+    try:
+        parsed = urllib.parse.urlparse(url)
+    except ValueError:
+        return ''
+    if parsed.scheme.lower() not in ('http', 'https') or not parsed.netloc:
+        return ''
+    return url
+
+
 @bookmarks_bp.route('/api/bookmarks', methods=['GET'])
 def api_list_bookmarks():
     return jsonify(ok=True, bookmarks=load_data().get('bookmarks', []))
@@ -28,10 +42,12 @@ def api_list_bookmarks():
 def api_add_bookmark():
     data = load_data()
     body = request.get_json(force=True, silent=True) or {}
-    url = web_utils._normalize_url(body.get('url') or '')
+    if not isinstance(body, dict):
+        return jsonify(ok=False, message='请求格式无效'), 400
+    url = _safe_web_url(body.get('url'))
     if not url:
-        return jsonify(ok=False, message='缺少网址')
-    name = (body.get('name') or '').strip() or os.path.basename(urllib.parse.urlparse(url).path.rstrip('/')) or '收藏网页'
+        return jsonify(ok=False, message='仅支持 http/https 网址')
+    name = str(body.get('name') or '').strip() or os.path.basename(urllib.parse.urlparse(url).path.rstrip('/')) or '收藏网页'
     if not data.get('bookmarks'):
         data['bookmarks'] = []
     exist = next((b for b in data['bookmarks'] if b.get('url') == url), None)
@@ -56,7 +72,9 @@ def api_delete_bookmark(bid):
 def api_rename_bookmark(bid):
     data = load_data()
     body = request.get_json(force=True, silent=True) or {}
-    name = (body.get('name') or '').strip()
+    if not isinstance(body, dict):
+        return jsonify(ok=False, message='请求格式无效'), 400
+    name = str(body.get('name') or '').strip()
     if not name:
         return jsonify(ok=False, message='名称不能为空')
     for b in data.get('bookmarks', []):
@@ -70,8 +88,10 @@ def api_rename_bookmark(bid):
 @bookmarks_bp.route('/api/bookmarks/fetch-title', methods=['POST'])
 def api_fetch_bookmark_title():
     body = request.get_json(force=True, silent=True) or {}
-    url = web_utils._normalize_url(body.get('url') or '')
-    if not url.startswith('http'):
+    if not isinstance(body, dict):
+        return jsonify(ok=False, title=''), 400
+    url = _safe_web_url(body.get('url'))
+    if not url:
         return jsonify(ok=False, title='')
     title = ''
     try:
@@ -103,22 +123,26 @@ def api_add_bookmarks_batch():
     if not data.get('bookmarks'):
         data['bookmarks'] = []
     body = request.get_json(force=True, silent=True) or {}
+    if not isinstance(body, dict):
+        return jsonify(ok=False, message='请求格式无效'), 400
     items = body.get('items') or []
     if isinstance(items, str):
         items = [{'url': x} for x in items.splitlines()]
+    if not isinstance(items, list):
+        items = []
     added, skipped = [], 0
     existing_urls = {b.get('url') for b in data['bookmarks']}
     for it in items:
         if not isinstance(it, dict):
             it = {'url': str(it)}
-        url = web_utils._normalize_url(it.get('url') or '')
+        url = _safe_web_url(it.get('url'))
         if not url:
             skipped += 1
             continue
         if url in existing_urls:
             skipped += 1
             continue
-        name = (it.get('name') or '').strip() or os.path.basename(urllib.parse.urlparse(url).path.rstrip('/')) or '收藏网页'
+        name = str(it.get('name') or '').strip() or os.path.basename(urllib.parse.urlparse(url).path.rstrip('/')) or '收藏网页'
         bm = {"id": uuid.uuid4().hex, "name": _safe_filename(name)[:60], "url": url,
               "created_at": datetime.now().isoformat(timespec='seconds')}
         data['bookmarks'].append(bm)

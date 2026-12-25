@@ -208,6 +208,7 @@ def run_diagnostics(data=None, root=None):
         ('static/app.js', os.path.join('static', 'app.js')),
         ('static/style.css', os.path.join('static', 'style.css')),
         ('static/katex', os.path.join('static', 'katex')),
+        ('static/vendor', os.path.join('static', 'vendor')),
     ]
     for label, rel in resources:
         hits = [os.path.join(c, rel) for c in res_candidates if os.path.exists(os.path.join(c, rel))]

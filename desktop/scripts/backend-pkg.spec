@@ -13,6 +13,7 @@ datas = [
     (os.path.join(PKG, 'static', 'theme'), os.path.join('static', 'theme')),
     (os.path.join(PKG, 'static', 'katex'), os.path.join('static', 'katex')),
     (os.path.join(PKG, 'static', 'fonts'), os.path.join('static', 'fonts')),
+    (os.path.join(PKG, 'static', 'vendor'), os.path.join('static', 'vendor')),
 ]
 
 hidden = [

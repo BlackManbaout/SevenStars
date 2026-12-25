@@ -56,3 +56,10 @@
 
 - 未发现 jQuery、Vue、React、lodash、dayjs、moment、axios、Tailwind、Bootstrap、SortableJS、DOMPurify、ECharts、Three.js 等内联第三方库；
 - 源码中未发现指向其他仓库的 fork、转载、抄录代码片段或外部版权头注释。
+
+## 字体（Google Fonts，SIL Open Font License 1.1）
+- Ma Shan Zheng（马善政毛笔楷书）— `desktop/backend/static/fonts/MaShanZheng-Regular.ttf`，许可见 `MaShanZheng-OFL.txt`
+- Zhi Mang Xing（志莽行书）— `desktop/backend/static/fonts/ZhiMangXing-Regular.ttf`，许可见 `ZhiMangXing-OFL.txt`
+
+## 前端库
+- Cropper.js 1.6.1（MIT）— `desktop/backend/static/vendor/cropper/cropper.min.js` / `cropper.min.css`（v1.0.7 起改为本地内置，不再依赖 cdnjs）

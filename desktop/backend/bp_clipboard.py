@@ -21,8 +21,9 @@ def api_clipboard_list():
 
 @clipboard_bp.route('/api/clipboard', methods=['POST'])
 def api_clipboard_add():
-    data = load_data(); body = request.get_json(silent=True) or {}
-    text = (body.get('text') or '').strip()
+    data = load_data(); body = request.get_json(force=True, silent=True) or {}
+    if not isinstance(body, dict): body = {}
+    text = str(body.get('text') or '').strip()
     if not text: return jsonify(ok=True, items=data.get('clipboard', []))
     items = data.setdefault('clipboard', [])
     items = [x for x in items if x.get('text') != text]
