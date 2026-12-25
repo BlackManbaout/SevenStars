@@ -6,7 +6,7 @@
 <title>七星启动器</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
-<link rel="stylesheet" href="/static/style.css?v=20261225p">
+<link rel="stylesheet" href="/static/style.css?v=20261225q">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <script src="/static/katex/katex.min.js"></script>
@@ -78,9 +78,10 @@
 <div class="hof-wave" id="hofWave" title="单击隐藏 · 拖动移动 · 右键复位到插件原位">
   <span class="hw-time" id="hwHM" aria-hidden="true">0'00</span>
   <span class="hw-date" id="hwDate" aria-hidden="true">Dec.26</span>
-  <!-- 时间装饰：以右侧 Real'sWave 大号时间（00'xx）墨迹中心为圆心的黑色虚线圆环，严格轴对称，纯装饰（pointer-events:none），随该块拖动/隐藏 -->
-  <svg class="hw-watch" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
-    <circle cx="120" cy="120" r="104" fill="none" stroke="#000000" stroke-opacity="0.88" stroke-width="2.4" stroke-dasharray="9 9" stroke-linecap="round"/>
+  <!-- 时间装饰：以右侧 Real'sWave 大号时间（00'xx）墨迹中心为圆心的黑色虚线圆环（与日期文字同色 #000），
+       直径按时间 53px 字号取 2 倍字高 ≈ 256px，严格轴对称；图层在时间/日期文字之下（z-index 0 < 文字 2），不遮字，纯装饰随块拖动/隐藏 -->
+  <svg class="hw-watch" viewBox="0 0 272 272" aria-hidden="true" focusable="false">
+    <circle cx="136" cy="136" r="128" fill="none" stroke="#000000" stroke-opacity="0.9" stroke-width="3.4" stroke-dasharray="12 9" stroke-linecap="round"/>
   </svg>
 </div>
 <button class="hc-restore" id="hcRestore" type="button" title="显示已隐藏的时钟（回到上次位置）" aria-label="显示时钟" hidden>◷ 显示时钟</button>
@@ -1071,6 +1072,6 @@
   <button class="btn ghost sun-shell-only" id="shellHideBtn" type="button" style="display:none;">隐藏到桌面（Ctrl+Alt+S）</button>
 </div>
 
-<script src="/static/app.js?v=20261225p"></script>
+<script src="/static/app.js?v=20261225q"></script>
 </body>
 </html>
