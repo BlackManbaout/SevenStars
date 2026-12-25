@@ -81,9 +81,9 @@ body { margin:0; font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-u
 .topbar { position:fixed; top:0; left:0; right:0; height:100px; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:16px; padding:0 36px; z-index:20; }
 .brand { display:flex; align-items:center; gap:12px; font-weight:700; letter-spacing:.22em; font-size:15px; line-height:1.2; color:var(--text-1); justify-self:start; transition:gap .35s cubic-bezier(.2,.8,.3,1); }
 .brand .dot { width:8px; height:8px; border-radius:50%; background:var(--accent); }
-.brand-text { display:flex; flex-direction:column; align-items:flex-start; gap:2px; line-height:1.1; transition:gap .35s cubic-bezier(.2,.8,.3,1); }
-.brand-main { font-weight:700; letter-spacing:.22em; font-size:15px; color:var(--text-1); transition:font-size .35s cubic-bezier(.2,.8,.3,1), letter-spacing .35s; }
-.brand-sub { font-weight:400; letter-spacing:.16em; font-size:9.5px; color:var(--text-3); transition:font-size .35s cubic-bezier(.2,.8,.3,1), letter-spacing .35s; }
+.brand-text { display:flex; flex-direction:column; align-items:flex-start; gap:3px; line-height:1.1; transition:gap .35s cubic-bezier(.2,.8,.3,1); }
+.brand-main { font-weight:700; letter-spacing:.22em; font-size:20px; color:var(--text-1); transition:font-size .35s cubic-bezier(.2,.8,.3,1), letter-spacing .35s; }
+.brand-sub { font-weight:400; letter-spacing:.16em; font-size:11.5px; color:var(--text-3); transition:font-size .35s cubic-bezier(.2,.8,.3,1), letter-spacing .35s; }
 
 /* 太阳图标 */
 .sun-icon { position:relative; flex:0 0 auto; width:66px; height:66px; border:none; background:transparent; padding:0; display:grid; place-items:center; cursor:pointer; border-radius:50%; transition:transform .3s cubic-bezier(.2,.8,.3,1), width .35s cubic-bezier(.2,.8,.3,1), height .35s cubic-bezier(.2,.8,.3,1); }
@@ -123,8 +123,8 @@ body { margin:0; font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-u
 /* 释放特效时品牌整体展开放大，文字同步增大 */
 body.sun-active .brand { gap:14px; }
 body.sun-active .sun-icon { width:74px; height:74px; }
-body.sun-active .brand-main { font-size:19px; letter-spacing:.26em; }
-body.sun-active .brand-sub { font-size:11.5px; letter-spacing:.18em; }
+body.sun-active .brand-main { font-size:24px; letter-spacing:.26em; }
+body.sun-active .brand-sub { font-size:14px; letter-spacing:.18em; }
 
 /* 金色机甲镀层 */
 .gold-layer { position:fixed; inset:0; z-index:30; pointer-events:none; opacity:0; visibility:hidden; transition:opacity .5s ease, visibility .5s ease; }
@@ -411,7 +411,7 @@ body.sun-active .brand-sub { font-size:11.5px; letter-spacing:.18em; }
 
 /* 底部应用列表 */
 .main { position:fixed; inset:0; display:flex; flex-direction:column; justify-content:flex-end; z-index:10; pointer-events:none; }
-.row-title { display:flex; align-items:center; gap:8px; padding:0 40px 4px 60px; font-size:12px; line-height:1.4; font-weight:600; letter-spacing:.06em; color:var(--text-2); pointer-events:none; }
+.row-title { display:flex; align-items:center; gap:10px; padding:0 40px 4px 60px; font-size:16px; line-height:1.4; font-weight:600; letter-spacing:.06em; color:var(--text-2); pointer-events:none; }
 .carousel { display:flex; gap:16px; overflow-x:auto; overflow-y:hidden; padding:16px 40px 72px 60px; scrollbar-width:none; justify-content:flex-start; pointer-events:auto; }
 .carousel::-webkit-scrollbar { display:none; }
 .card { position:relative; flex:0 0 auto; width:var(--card-size); height:var(--card-size); border-radius:var(--r-lg); border:1px solid transparent; padding:0; background:transparent; cursor:pointer; overflow:hidden; color:var(--text-1); font-family:inherit; box-shadow:var(--shadow-1); contain:layout paint; transition:transform .22s cubic-bezier(.34,1.45,.64,1); }
@@ -512,7 +512,7 @@ body.sun-active .brand-sub { font-size:11.5px; letter-spacing:.18em; }
 .sc-keys { display:inline-flex; align-items:center; gap:4px; flex:0 0 auto; }
 .sc-desc { font-size:13px; color:var(--text-2); text-align:right; }
 .sc-keys kbd { font-family:inherit; font-size:11px; padding:2px 7px; border-radius:var(--r-md); border:1px solid var(--border-strong); background:var(--surface-1); color:var(--text-1); box-shadow:0 1px 0 rgba(0,0,0,.25); min-width:22px; text-align:center; }
-.sc-title-btn { width:24px; height:24px; font-size:13px; border-radius:var(--r-md); background:var(--surface-2); border:1px solid var(--border); color:var(--text-1); cursor:pointer; display:grid; place-items:center; padding:0; flex:0 0 auto; pointer-events:auto; }
+.sc-title-btn { width:32px; height:32px; font-size:17px; border-radius:10px; background:var(--surface-2); border:1px solid var(--border); color:var(--text-1); cursor:pointer; display:grid; place-items:center; padding:0; flex:0 0 auto; pointer-events:auto; }
 .sc-title-btn:hover { background:var(--surface-3); border-color:var(--border-strong); }
 
 /* 全局按钮 */
@@ -872,7 +872,8 @@ body.sun-active .brand-sub { font-size:11.5px; letter-spacing:.18em; }
   .user-btn { height:68px; min-width:120px; padding:4px 10px 4px 4px; font-size:12px; }
   .user-wrap { margin-right:-6px; }
   .carousel { padding:12px 16px 64px 62px; gap:14px; }
-  .row-title { padding:0 16px 2px 62px; }
+  .row-title { padding:0 16px 2px 62px; font-size:14px; }
+  .sc-title-btn { width:28px; height:28px; font-size:15px; }
   .detail { flex-direction:column; }
   .detail-cover { width:100%; height:160px; }
   .notes-sidebar { width:170px; flex-basis:170px; }
@@ -1169,9 +1170,9 @@ textarea.math-edit-input{ min-height:64px; resize:vertical; line-height:1.5; dis
 @media (max-width:760px) {
   .topbar { gap:6px; }
   .top-actions { gap:4px; }
-  .brand { letter-spacing:.12em; font-size:14px; }
-  .brand-main { font-size:14px; }
-  .brand-sub { font-size:8.5px; letter-spacing:.1em; }
+  .brand { letter-spacing:.12em; font-size:17px; }
+  .brand-main { font-size:17px; }
+  .brand-sub { font-size:10.5px; letter-spacing:.1em; }
   .modal { padding:12px; }
   .modal-box { padding:var(--sp-5); }
 }
