@@ -2381,15 +2381,17 @@ body:has(#restoreWidget.show) .hof-clock { right:206px; }
 .hof-wave > * { position:absolute; display:block; margin:0; padding:0; font-family:"Segoe UI","Microsoft YaHei",sans-serif; font-weight:700; font-style:normal; line-height:1; white-space:nowrap; color:#000; text-shadow:none; }
 .hof-wave .hw-time { left:853.5px; top:214.3px; transform:translateX(-50%); font-size:53px; letter-spacing:.8px; }
 .hof-wave .hw-date { left:853.5px; top:278px; transform:translateX(-50%); font-size:27px; letter-spacing:0; }
-.hof-wave .hw-time, .hof-wave .hw-date { pointer-events:auto; cursor:pointer; }
+.hof-wave .hw-time, .hof-wave .hw-date { pointer-events:auto; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+.hof-wave .hw-time:active, .hof-wave .hw-date:active { cursor:grabbing; }
 .hof-wave.is-off { display:none; }
-/* 可点击区域：只有真正看得见的文字墨迹接收点击（空白处不拦点击），点一下即隐藏并释放资源 */
-.hof-clock .hc-day-num, .hof-clock .hc-month, .hof-clock .hc-week, .hof-clock .hc-time, .hof-clock .hc-rule { pointer-events:auto; cursor:pointer; }
+/* 可交互区域：只有真正看得见的文字墨迹接收鼠标（空白处不拦点击）；单击 = 隐藏，按住拖动 = 移动（位置存 localStorage），右键 = 复位 */
+.hof-clock .hc-day-num, .hof-clock .hc-month, .hof-clock .hc-week, .hof-clock .hc-time, .hof-clock .hc-rule, .hof-clock .hc-restore-placeholder { pointer-events:auto; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+.hof-clock .hc-day-num:active, .hof-clock .hc-month:active, .hof-clock .hc-week:active, .hof-clock .hc-time:active, .hof-clock .hc-rule:active { cursor:grabbing; }
 /* 隐藏态：整块 display:none，定时器清零，不再占任何资源 */
 .hof-clock.is-off { display:none; }
 /* 隐藏后右上角极淡的恢复按钮 */
-.hc-restore { position:fixed; top:104px; right:10px; z-index:19; width:26px; height:26px; padding:0; margin:0; border:none; border-radius:50%; background:rgba(16,14,26,.30); color:rgba(255,255,255,.55); font:14px/26px "Segoe UI Symbol","Segoe UI",sans-serif; text-align:center; cursor:pointer; opacity:.4; transition:opacity .18s, background .18s, color .18s; }
-.hc-restore:hover { opacity:1; background:rgba(16,14,26,.66); color:#fbe9b8; }
+.hc-restore { position:fixed; top:104px; right:10px; z-index:19; width:30px; height:30px; padding:0; margin:0; border:1px solid rgba(255,255,255,.18); border-radius:50%; background:rgba(16,14,26,.42); color:rgba(255,255,255,.72); font:15px/28px "Segoe UI Symbol","Segoe UI",sans-serif; text-align:center; cursor:pointer; opacity:.62; box-shadow:0 2px 8px rgba(0,0,0,.28); transition:opacity .18s, background .18s, color .18s, transform .18s; }
+.hc-restore:hover { opacity:1; background:rgba(16,14,26,.72); color:#fbe9b8; transform:scale(1.08); }
 .hc-restore[hidden] { display:none; }
 /* 中等窗口宽度：保持同款外观等比缩小靠右上角，避免压到顶栏按钮 */
 @media (max-width:1480px) {

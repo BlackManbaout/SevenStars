@@ -1300,7 +1300,8 @@ function initShellFeature(){
       '.side-dock','.side-dock-right','.suspend-dock','.suspend-item','.topbar',
       '.webview-panel','.ai-panel','.modal-box','.modal',
       '.sun-menu','.ctx-menu','.math-sym-panel',
-      '.search-results','.restore-widget','.user-tip','.hub-pop'
+      '.search-results','.restore-widget','.user-tip','.hub-pop',
+      '.hof-clock','.hof-wave','.hc-restore'
     ].join(',');
     const PASS_THROUGH=[
       'body','.wallpaper-container','.wallpaper-image','.wallpaper-video','.wallpaper-mask',
@@ -1352,6 +1353,15 @@ function initShellFeature(){
         applyIgnore(true, true);
         return;
       }
+      // 桌面时钟（两块复刻钟 + ◷ 恢复钮）：进即收鼠标、出即穿透 —— 不走 140ms 边界确认/450ms 冷却，
+      // 否则鼠标划过时钟立刻点/拖会被当穿透吞掉（表现为点不动、点一下消失后再也点不开）。
+      const clockZone = !!(el && el.closest && el.closest('.hof-clock,.hof-wave,.hc-restore'));
+      if(clockZone){
+        lastHitKey='clock'; candidateKey='';
+        applyIgnore(false, true);
+        return;
+      }
+      if(lastHitKey==='clock' && ignoring===false){ lastHitKey='out'; applyIgnore(true, true); }
       let key;
       if(!el){ key='out'; }
       else if(el.closest(INTERACTIVE) || el.closest('.card') || el.closest('.carousel')){ key='in'; }
@@ -7455,8 +7465,9 @@ function initRadialWheel(){
 // 时钟（两块均复刻桌面 Rainmeter 插件 Jess in snow）：
 // ① 右上 Time and Date：日号 25、整行大写月份 DECEMBER、竖排星期 FRIDAY、白色 24 小时制 22:xx（小时不补零、分钟两位）；
 // ② 右下 Real'sWave：Format=%H'%M 的大号时间 00'10 + Format=%b.%d 的小号日期 Dec.26。
-// 点击任一看得见的文字 → 两块一起隐藏并释放资源（停掉定时器、整块 display:none，隐藏状态记入 localStorage）；
-// 隐藏后右上角出现极淡的 ◷ 按钮，点一下恢复走时。
+// 交互：按住任一块的文字拖动即可移动（位置记入 localStorage，刷新后保持）；右键复位到插件原位；
+// 单击（没有拖动）→ 两块一起隐藏并释放资源（停掉定时器、整块 display:none，隐藏状态记入 localStorage）；
+// 隐藏后右上角出现 ◷ 按钮，点一下恢复走时。仅文字墨迹接收鼠标（CSS pointer-events:auto），空白处仍穿透。
 function initHofClock(){
   const root=$('#hofClock'), wave=$('#hofWave'); if(!root) return;
   const elDay=$('#hcDay'), elMon=$('#hcMon'), elWeek=$('#hcWeek'), elHM=$('#hcHM'), restoreBtn=$('#hcRestore');
@@ -7505,9 +7516,57 @@ function initHofClock(){
     render();
     if(!timer) timer=setInterval(render, 1000);
   };
-  const onHideClick = e=>{ e.stopPropagation(); hide(); };   // 只有文字墨迹接收点击（CSS pointer-events:auto），空白处照常穿透
-  root.addEventListener('click', onHideClick);
-  if(wave) wave.addEventListener('click', onHideClick);
+  // ---- 拖动 / 位置记忆（ssClockPosV1 = {top:{left,top}, wave:{left,top}}）----
+  const POS_KEY='ssClockPosV1';
+  const readPos=()=>{ try{ return JSON.parse(localStorage.getItem(POS_KEY)||'{}')||{}; }catch(e){ return {}; } };
+  const applyPos=(box, pos)=>{
+    if(!box || !pos || typeof pos.left!=='number' || typeof pos.top!=='number') return;
+    box.style.right='auto';
+    box.style.left=pos.left+'px';
+    box.style.top=pos.top+'px';
+  };
+  const savePos=(box, key)=>{
+    if(!box) return;
+    const r=box.getBoundingClientRect();
+    const obj=readPos(); obj[key]={left:Math.round(r.left), top:Math.round(r.top)};
+    try{ localStorage.setItem(POS_KEY, JSON.stringify(obj)); }catch(e){}
+  };
+  const resetPos=()=>{
+    try{ localStorage.removeItem(POS_KEY); }catch(e){}
+    [root, wave].forEach(b=>{ if(b){ b.style.left=''; b.style.top=''; b.style.right=''; } });
+  };
+  const DRAG_TARGETS='.hc-day-num,.hc-month,.hc-week,.hc-time,.hc-rule,.hw-time,.hw-date';
+  const makeDrag=(box, key)=>{
+    if(!box) return;
+    let pid=null, sx=0, sy=0, ox=0, oy=0, moved=false;
+    box.addEventListener('pointerdown', e=>{
+      if(e.button!==0 || !e.target || !e.target.closest || !e.target.closest(DRAG_TARGETS)) return;
+      pid=e.pointerId; moved=false; sx=e.clientX; sy=e.clientY;
+      const r=box.getBoundingClientRect(); ox=r.left; oy=r.top;
+      try{ box.setPointerCapture(pid); }catch(_){}
+    });
+    box.addEventListener('pointermove', e=>{
+      if(pid===null || e.pointerId!==pid) return;
+      const dx=e.clientX-sx, dy=e.clientY-sy;
+      if(!moved && Math.abs(dx)+Math.abs(dy)<4) return;   // 4px 以内算点击
+      moved=true;
+      box.style.right='auto';
+      box.style.left=Math.round(ox+dx)+'px';
+      box.style.top=Math.round(oy+dy)+'px';
+    });
+    box.addEventListener('pointerup', e=>{
+      if(pid===null || e.pointerId!==pid) return;
+      pid=null;
+      try{ box.releasePointerCapture(e.pointerId); }catch(_){}
+      if(moved){ savePos(box, key); } else { hide(); }
+      moved=false;
+    });
+    box.addEventListener('pointercancel', e=>{ if(pid!==null && e.pointerId===pid){ pid=null; moved=false; } });
+    box.addEventListener('contextmenu', e=>{ e.preventDefault(); e.stopPropagation(); resetPos(); });
+  };
+  const savedPos=readPos();
+  applyPos(root, savedPos.top); applyPos(wave, savedPos.wave);
+  makeDrag(root, 'top'); makeDrag(wave, 'wave');
   if(restoreBtn) restoreBtn.addEventListener('click', e=>{ e.stopPropagation(); show(); });
   let offAtStart=false; try{ offAtStart = localStorage.getItem('ssClockOff')==='1'; }catch(e){}
   if(offAtStart) hide(); else { render(); timer=setInterval(render, 1000); }
