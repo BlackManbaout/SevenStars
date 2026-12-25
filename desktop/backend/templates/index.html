@@ -6,7 +6,9 @@
 <title>七星启动器</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/static/vendor/cropper/cropper.min.css?v=1.6.1">
-<link rel="stylesheet" href="/static/style.css?v=20261226b">
+<link rel="preload" href="/static/fonts/ZhiMangXing-Regular.ttf?v=20261226" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/static/fonts/MaShanZheng-Regular.ttf?v=20261226" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v=20261226c">
 <script src="/static/vendor/cropper/cropper.min.js?v=1.6.1"></script>
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <script src="/static/katex/katex.min.js"></script>
@@ -70,32 +72,6 @@
     </div>
   </div>
 </header>
-
-<!-- 时钟（两块均复刻桌面 Rainmeter 插件 Jess in snow 的钟表）：
-     ① 右上 · Time and Date 整块占位逻辑像素 left 1142 / top 81 / 376×325（1707 宽视口下 right:189px; top:81px），与插件窗口重合：
-        大号日号 25（Gobold Bold，深色竖直渐变）· 整行大写月份 DECEMBER（Porter）· 左侧竖排星期 FRIDAY（Porter，逆时针 90°）· 白色 24 小时制 22:xx（Porter）· 细线。
-     ② 右下 · Real'sWave 钟表（同一插件包里 Format=%H'%M / %b.%d 的两行黑字，插件粗体无衬线 → Segoe UI Bold 复刻）：
-        插件窗口逻辑矩形 left 574 / top 141 / 1103×500（right:30px），两行各自居中于窗口内 X=853.5：大号时间 00'10（53px，墨迹盒 137×39 匹配插件 137.3×38.7）· 小号日期 Dec.26（27px，墨迹盒 82×19 匹配插件 82×20）。
-     交互：按住文字拖动可移动两块（位置存 localStorage，刷新保持）；右键复位到插件原位；单击（未拖动）把两块一起隐藏并释放资源（停掉定时器、整块 display:none，状态记入 localStorage）；
-     隐藏后右上角留一个 ◷ 小按钮，点一下恢复走时。 -->
-<div class="hof-clock" id="hofClock" title="单击隐藏 · 拖动移动 · 右键复位到插件原位">
-  <span class="hc-day-num" id="hcDay">25</span>
-  <span class="hc-month" id="hcMon">DECEMBER</span>
-  <span class="hc-week" id="hcWeek" aria-hidden="true">FRIDAY</span>
-  <span class="hc-time" id="hcHM">22:10</span>
-  <i class="hc-rule" aria-hidden="true"></i>
-</div>
-<div class="hof-wave" id="hofWave" title="单击隐藏 · 拖动移动 · 右键复位到插件原位">
-  <span class="hw-time" id="hwHM" aria-hidden="true">0'00</span>
-  <span class="hw-date" id="hwDate" aria-hidden="true">Dec.26</span>
-  <!-- 时间装饰：以右侧 Real'sWave 大号时间（00'xx）墨迹中心为圆心的虚线圆环（v17：直径 352 = r170，按时间 53px 字号取 3.2 倍，圆环内圈离时间墨迹上下各留约 65px 呼吸区），严格轴对称；
-       配色参考上面日期 25 / DECEMBER：同款炭黑 rgb(29,28,31)，透明度压到 .36 更轻更通透；线宽 4.8、虚线 18/12 圆头，比例按 53px 时间字号配；
-       层级：虚线 z-index 0 < 本块时间/日期文字 z-index 2 < 上方 Time and Date 整块（.hof-clock z-index 20），所以虚线从 DECEMBER / 25 下方穿过、被它们盖住 -->
-  <svg class="hw-watch" viewBox="0 0 352 352" aria-hidden="true" focusable="false">
-    <circle cx="176" cy="176" r="170" fill="none" stroke="#1d1c1f" stroke-opacity="0.36" stroke-width="4.8" stroke-dasharray="18 12" stroke-linecap="round"/>
-  </svg>
-</div>
-<button class="hc-restore" id="hcRestore" type="button" title="显示已隐藏的时钟（回到上次位置）" aria-label="显示时钟" hidden>◷ 显示时钟</button>
 
 <main class="main">
   <div class="row-title" id="rowTitle">
@@ -895,7 +871,7 @@
       <div class="sc-group-title">快捷轮盘（GTA5 式径向菜单）</div>
       <div class="sc-row"><span class="sc-keys"><kbd>按住 Tab</kbd></span><span class="sc-desc">唤出快捷轮盘（网页版 · 工作站 · 整合包 · 设置 · 推荐网页 · 音乐库 · 备忘录 · 主界面）</span></div>
       <div class="sc-row"><span class="sc-keys"><kbd>鼠标滑动</kbd> + <kbd>松开 Tab</kbd></span><span class="sc-desc">滑向扇区高亮后松开 Tab 即进入对应页面（也可左键或 Enter）</span></div>
-      <div class="sc-row"><span class="sc-keys"><kbd>Esc</kbd></span><span class="sc-desc">退出快捷轮盘（不进入任何页面）</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Esc</kbd></span><span class="sc-desc">取消退出快捷轮盘（不进入任何页面）</span></div>
     </div>
     <div class="sc-group">
       <div class="sc-group-title">面板内本地键盘（壳已聚焦时）</div>
@@ -1005,7 +981,7 @@
   </div>
 </div>
 
-<!-- GTA5 风格快捷轮盘：Tab 唤出，鼠标滑动高亮扇区，左键进入对应页面，Tab / Esc 退出（扇区与条目由 app.js 按 WHEEL_ITEMS 生成） -->
+<!-- GTA5 风格快捷轮盘：按住 Tab 唤出，鼠标滑动高亮扇区，松开 Tab 进入对应页面（也支持左键 / Enter），Esc 取消退出（扇区与条目由 app.js 按 WHEEL_ITEMS 生成） -->
 <div class="radial-wheel" id="radialWheel" aria-hidden="true" role="dialog" aria-label="快捷轮盘">
   <div class="rw-veil"></div>
   <div class="rw-stage" id="rwStage">
@@ -1083,6 +1059,6 @@
   <button class="btn ghost sun-shell-only" id="shellHideBtn" type="button" style="display:none;">隐藏到桌面（Ctrl+Alt+S）</button>
 </div>
 
-<script src="/static/app.js?v=20261226b"></script>
+<script src="/static/app.js?v=20261226c"></script>
 </body>
 </html>
