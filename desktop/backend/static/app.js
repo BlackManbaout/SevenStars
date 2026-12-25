@@ -1300,8 +1300,7 @@ function initShellFeature(){
       '.side-dock','.side-dock-right','.suspend-dock','.suspend-item','.topbar',
       '.webview-panel','.ai-panel','.modal-box','.modal',
       '.sun-menu','.ctx-menu','.math-sym-panel',
-      '.search-results','.restore-widget','.user-tip','.hub-pop',
-      '.hof-clock','.hof-wave','.hc-restore'
+      '.search-results','.restore-widget','.user-tip','.hub-pop'
     ].join(',');
     const PASS_THROUGH=[
       'body','.wallpaper-container','.wallpaper-image','.wallpaper-video','.wallpaper-mask',
@@ -1353,15 +1352,6 @@ function initShellFeature(){
         applyIgnore(true, true);
         return;
       }
-      // 桌面时钟（两块复刻钟 + ◷ 恢复钮）：进即收鼠标、出即穿透 —— 不走 140ms 边界确认/450ms 冷却，
-      // 否则鼠标划过时钟立刻点/拖会被当穿透吞掉（表现为点不动、点一下消失后再也点不开）。
-      const clockZone = !!(el && el.closest && el.closest('.hof-clock,.hof-wave,.hc-restore'));
-      if(clockZone){
-        lastHitKey='clock'; candidateKey='';
-        applyIgnore(false, true);
-        return;
-      }
-      if(lastHitKey==='clock' && ignoring===false){ lastHitKey='out'; applyIgnore(true, true); }
       let key;
       if(!el){ key='out'; }
       else if(el.closest(INTERACTIVE) || el.closest('.card') || el.closest('.carousel')){ key='in'; }
@@ -6069,7 +6059,7 @@ function reclaimIdleMemory(){
 document.addEventListener('DOMContentLoaded', () => {
   try{
   ensureDomForNewFeatures();
-  initAudio(); initMusicPlayer(); initWallSound(); initAnimToggle(); initSunFeature(); initShellFeature(); bindSoftwareCatTabs(); setupClickOutside(); startReminderPoll(); initHofClock(); initRadialWheel();
+  initAudio(); initMusicPlayer(); initWallSound(); initAnimToggle(); initSunFeature(); initShellFeature(); bindSoftwareCatTabs(); setupClickOutside(); startReminderPoll(); initRadialWheel();
   // 各弹窗标题栏可整体拖动（备忘录侧栏标题、菜单标签行同样生效）
   $$('.modal').forEach(bindModalHeadDrag);
 
@@ -7460,113 +7450,4 @@ function initRadialWheel(){
   root.addEventListener('contextmenu', e=>{ if(RW_OPEN){ e.preventDefault(); e.stopPropagation(); closeRadialWheel(); } });
   window.addEventListener('resize', ()=>{ if(RW_OPEN){ rwGeo=null; refreshWheelGeo(); paintWheelSel(wheelIndexFromPoint(rwPX,rwPY), true); } }, {passive:true});
   window.__radialWheel={ open:openRadialWheel, close:closeRadialWheel, toggle:toggleRadialWheel, isOpen:isRadialWheelOpen, items:WHEEL_ITEMS, select:(i)=>paintWheelSel(i), activate:activateRadialWheel };
-}
-
-// 时钟（两块均复刻桌面 Rainmeter 插件 Jess in snow）：
-// ① 右上 Time and Date：日号 25、整行大写月份 DECEMBER、竖排星期 FRIDAY、白色 24 小时制 22:xx（小时不补零、分钟两位）；
-// ② 右下 Real'sWave：Format=%H'%M 的大号时间 00'10 + Format=%b.%d 的小号日期 Dec.26。
-// 交互：按住任一块的文字拖动即可移动（位置记入 localStorage，刷新后保持）；右键复位到插件原位；
-// 单击（没有拖动）→ 两块一起隐藏并释放资源（停掉定时器、整块 display:none；仅本次会话有效，刷新/重启后自动重新显示）；
-// 隐藏后右上角出现「◷ 显示时钟」胶囊按钮，点一下恢复走时并回到上次位置。仅文字墨迹接收鼠标（CSS pointer-events:auto），空白处仍穿透。
-function initHofClock(){
-  const root=$('#hofClock'), wave=$('#hofWave'); if(!root) return;
-  const elDay=$('#hcDay'), elMon=$('#hcMon'), elWeek=$('#hcWeek'), elHM=$('#hcHM'), restoreBtn=$('#hcRestore');
-  const elWTime=$('#hwHM'), elWDate=$('#hwDate');
-  if(!elHM) return;
-  const pad=n=>n<10?'0'+n:''+n;
-  const WK_EN=['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
-  const MON_FULL=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
-  const MON_ABBR=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  let timer=null, lastKey='', off=false;
-  const render=()=>{
-    if(off) return;
-    const now=new Date(), h=now.getHours(), m=now.getMinutes(), d=now.getDate();
-    const key=d+'|'+h+'|'+m;
-    if(key===lastKey) return;
-    lastKey=key;
-    const hm=h+':'+pad(m);       // Time and Date：照插件 "%#H:%M"：小时不补零、分钟两位
-    if(elHM.textContent!==hm) elHM.textContent=hm;
-    if(elDay && elDay.textContent!==pad(d)) elDay.textContent=pad(d);
-    if(elMon && elMon.textContent!==MON_FULL[now.getMonth()]) elMon.textContent=MON_FULL[now.getMonth()];
-    if(elWeek && elWeek.textContent!==WK_EN[now.getDay()]) elWeek.textContent=WK_EN[now.getDay()];
-    const wt=pad(h)+"'"+(m<10?'0'+m:''+m);   // Real'sWave：照插件 "%H'%M"
-    if(elWTime && elWTime.textContent!==wt) elWTime.textContent=wt;
-    const wd=MON_ABBR[now.getMonth()]+'.'+pad(d);   // Real'sWave：照插件 "%b.%d"
-    if(elWDate && elWDate.textContent!==wd) elWDate.textContent=wd;
-  };
-  const stop=()=>{ if(timer){ clearInterval(timer); timer=null; } };
-  // 隐藏：停表 + 整块 display:none（只在本次会话生效，不写 localStorage：刷新/重启启动器后时钟照常显示，不会“什么都没有”）
-  const hide=()=>{
-    if(off) return;
-    off=true; stop();
-    root.classList.add('is-off');
-    if(wave) wave.classList.add('is-off');
-    if(restoreBtn) restoreBtn.hidden=false;
-    try{ localStorage.removeItem('ssClockOff'); }catch(e){}
-  };
-  // 恢复：重建定时器、立即补一次渲染
-  const show=()=>{
-    if(!off && !root.classList.contains('is-off')) return;
-    off=false;
-    root.classList.remove('is-off');
-    if(wave) wave.classList.remove('is-off');
-    if(restoreBtn) restoreBtn.hidden=true;
-    lastKey='';
-    render();
-    if(!timer) timer=setInterval(render, 1000);
-  };
-  // ---- 拖动 / 位置记忆（ssClockPosV1 = {top:{left,top}, wave:{left,top}}）----
-  const POS_KEY='ssClockPosV1';
-  const readPos=()=>{ try{ return JSON.parse(localStorage.getItem(POS_KEY)||'{}')||{}; }catch(e){ return {}; } };
-  const applyPos=(box, pos)=>{
-    if(!box || !pos || typeof pos.left!=='number' || typeof pos.top!=='number') return;
-    box.style.right='auto';
-    box.style.left=pos.left+'px';
-    box.style.top=pos.top+'px';
-  };
-  const savePos=(box, key)=>{
-    if(!box) return;
-    const r=box.getBoundingClientRect();
-    const obj=readPos(); obj[key]={left:Math.round(r.left), top:Math.round(r.top)};
-    try{ localStorage.setItem(POS_KEY, JSON.stringify(obj)); }catch(e){}
-  };
-  const resetPos=()=>{
-    try{ localStorage.removeItem(POS_KEY); }catch(e){}
-    [root, wave].forEach(b=>{ if(b){ b.style.left=''; b.style.top=''; b.style.right=''; } });
-  };
-  const DRAG_TARGETS='.hc-day-num,.hc-month,.hc-week,.hc-time,.hc-rule,.hw-time,.hw-date';
-  const makeDrag=(box, key)=>{
-    if(!box) return;
-    let pid=null, sx=0, sy=0, ox=0, oy=0, moved=false;
-    box.addEventListener('pointerdown', e=>{
-      if(e.button!==0 || !e.target || !e.target.closest || !e.target.closest(DRAG_TARGETS)) return;
-      pid=e.pointerId; moved=false; sx=e.clientX; sy=e.clientY;
-      const r=box.getBoundingClientRect(); ox=r.left; oy=r.top;
-      try{ box.setPointerCapture(pid); }catch(_){}
-    });
-    box.addEventListener('pointermove', e=>{
-      if(pid===null || e.pointerId!==pid) return;
-      const dx=e.clientX-sx, dy=e.clientY-sy;
-      if(!moved && Math.abs(dx)+Math.abs(dy)<4) return;   // 4px 以内算点击
-      moved=true;
-      box.style.right='auto';
-      box.style.left=Math.round(ox+dx)+'px';
-      box.style.top=Math.round(oy+dy)+'px';
-    });
-    box.addEventListener('pointerup', e=>{
-      if(pid===null || e.pointerId!==pid) return;
-      pid=null;
-      try{ box.releasePointerCapture(e.pointerId); }catch(_){}
-      if(moved){ savePos(box, key); } else { hide(); }
-      moved=false;
-    });
-    box.addEventListener('pointercancel', e=>{ if(pid!==null && e.pointerId===pid){ pid=null; moved=false; } });
-    box.addEventListener('contextmenu', e=>{ e.preventDefault(); e.stopPropagation(); resetPos(); });
-  };
-  const savedPos=readPos();
-  applyPos(root, savedPos.top); applyPos(wave, savedPos.wave);
-  makeDrag(root, 'top'); makeDrag(wave, 'wave');
-  if(restoreBtn) restoreBtn.addEventListener('click', e=>{ e.stopPropagation(); show(); });
-  try{ localStorage.removeItem('ssClockOff'); }catch(e){}   // 清掉旧版遗留的隐藏状态
-  render(); timer=setInterval(render, 1000);
 }
