@@ -153,6 +153,22 @@ async function openWorkstation(){
   else showMessage('启动失败',(r&&r.message)||'未知错误');
 }
 
+// 快捷轮盘「备忘录」：顶栏 📝 笔记按钮已移除，改为直接打开备忘录弹窗并恢复上次编辑状态
+function openNotesPanel(){
+  restructureNotesToolbar();
+  openModal('#notesModal');
+  renderNotes();
+  if(!activeNoteId && (DATA.notes||[]).length){ activeNoteId=DATA.notes[0].id; }
+  if(noteDraft && noteDraft.id===activeNoteId){
+    if($('#noteName')) $('#noteName').value=noteDraft.name;
+    setNoteContent(noteDraft.content);
+    renderMathIn(getNoteContentEl());
+    anchorNotes = {...noteDraft.anchors};
+  } else {
+    fillNoteEditor();
+  }
+}
+
 // ===== 卡片右键上下文菜单（第一批） =====
 async function launchCardApp(app){
   await _releaseTopForExternal();
@@ -3892,7 +3908,7 @@ async function activateOpenApp(id) {
 const HUBS=[
   {id:'ai-workflow', icon:'🤖', name:'AI工作台', empty:'AI 工作台为预留入口，后续将接入快速工作流。', match:null},
   {id:'pet', icon:'🐾', name:'桌宠合集', empty:'暂无桌宠 / 挂件条目，可从「整合包软件」扫描导入。', match:/桌宠|宠物|宠伴|shimeji|live2d|pet|挂件|桌面宠物/i},
-  {id:'notes', icon:'📝', name:'便利贴合集', empty:'暂无便利贴条目；内置备忘录可在顶栏 📝 打开。', match:/便利贴|便签|sticky\s?note|sticky notes/i},
+  {id:'notes', icon:'📝', name:'便利贴合集', empty:'暂无便利贴条目；内置备忘录可在 Tab 快捷轮盘的「备忘录」打开。', match:/便利贴|便签|sticky\s?note|sticky notes/i},
   {id:'office', icon:'💼', name:'办公区', office:true, empty:'', match:null}
 ];
 function hubItems(h){
@@ -6164,20 +6180,7 @@ document.addEventListener('DOMContentLoaded', () => {
   on($('#swScanGo'), 'click', swScanGo);
   on($('#swScanLnkBtn'), 'click', swScanLnk);
   on($('#swScanConfirm'), 'click', swScanConfirm);
-  on($('#notesBtn'), 'click', () => {
-    restructureNotesToolbar();
-    openModal('#notesModal');
-    renderNotes();
-    if(!activeNoteId && (DATA.notes||[]).length){ activeNoteId=DATA.notes[0].id; }
-    if(noteDraft && noteDraft.id===activeNoteId){
-      if($('#noteName')) $('#noteName').value=noteDraft.name;
-      setNoteContent(noteDraft.content);
-      renderMathIn(getNoteContentEl());
-      anchorNotes = {...noteDraft.anchors};
-    } else {
-      fillNoteEditor();
-    }
-  });
+  // 顶栏 📝 备忘录按钮已移除：备忘录入口统一走 Tab 快捷轮盘（WHEEL_ITEMS 的 openNotesPanel）
   on($('#menuBtn'), 'click', () => { openModal('#menuModal'); switchMenuTab('rec'); });
   function openSettingsPanel(){
     if(document.activeElement) document.activeElement.blur();
@@ -7326,7 +7329,7 @@ const WHEEL_ITEMS = [
   { id:'settings', icon:'⚙', label:'设置',     desc:'启动器设置',                   run:()=>{ const b=$('#settingsBtn'); if(b) b.click(); } },
   { id:'menu',     icon:'☰', label:'推荐网页', desc:'推荐网页与收藏',               run:()=>{ const b=$('#menuBtn'); if(b) b.click(); } },
   { id:'music',    icon:'🎵', label:'音乐库',   desc:'打开音乐库',                   run:()=>{ const b=$('#musicLibBtn'); if(b) b.click(); } },
-  { id:'notes',    icon:'📝', label:'备忘录',   desc:'打开备忘录',                   run:()=>{ const b=$('#notesBtn'); if(b) b.click(); } },
+  { id:'notes',    icon:'📝', label:'备忘录',   desc:'打开备忘录',                   run:()=>openNotesPanel() },
   { id:'home',     icon:'🏠', label:'主界面',   desc:'收起浮层，回到主界面',         run:()=>backToMain() },
 ];
 // 单个扇区路径：圆环（外径 252 / 内径 124，圆心 280,280），每格 45°，格间留 2.4° 缝隙
@@ -7449,8 +7452,9 @@ function initRadialWheel(){
   window.__radialWheel={ open:openRadialWheel, close:closeRadialWheel, toggle:toggleRadialWheel, isOpen:isRadialWheelOpen, items:WHEEL_ITEMS, select:(i)=>paintWheelSel(i), activate:activateRadialWheel };
 }
 
-// 终焉时钟：版式对齐桌面时钟插件（大号日号 + 月份缩写 / 竖排英文星期 / 21'36 / Dec.25 / 细金线），
-// 每 200ms 对一次秒数；整分时触发一圈鎏金涟漪；跨天时同步刷新日号、月份与星期。
+// 终焉时钟（右上角悬浮）：左侧紫金星轨表盘 + 右侧桌面时钟插件版式（大号日号 + 月份缩写 / 竖排英文星期 / 21'36 / Dec.25）。
+// 表盘：12 个刻度（3/6/9/12 为鎏金长刻度）由脚本一次生成；时/分针每整分走一步并带回弹，秒针每秒走一步回弹且 59→00 顺时针越过 12 点不回摆；
+// 每 200ms 对一次秒数，整分触发一圈鎏金涟漪，跨天同步刷新日号、月份与星期。
 function initHofClock(){
   const root=$('#hofClock'); if(!root) return;
   const elDay=$('#hcDay'), elMon=$('#hcMon'), elWk=$('#hcWk'), elHM=$('#hcHM'), elSS=$('#hcSS'), elDate=$('#hcDate'), ripple=$('#hcRipple');
@@ -7460,13 +7464,44 @@ function initHofClock(){
   const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
   const MON_T=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const WK_EN=['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
-  let lastSec=-1, lastMin=-2, lastDay=-1, started=false;
+  // 表盘刻度（圆心 60,60）：12 个整点，3/6/9/12 点加长鎏金
+  const ticks=$('#hcTicks');
+  if(ticks && !ticks.childElementCount){
+    const NS='http://www.w3.org/2000/svg';
+    for(let i=0;i<12;i++){
+      const a=i*30*Math.PI/180, major=i%3===0, r0=major?33:36.6, r1=41.4;
+      const ln=document.createElementNS(NS,'line');
+      ln.setAttribute('x1',(60+r0*Math.sin(a)).toFixed(2)); ln.setAttribute('y1',(60-r0*Math.cos(a)).toFixed(2));
+      ln.setAttribute('x2',(60+r1*Math.sin(a)).toFixed(2)); ln.setAttribute('y2',(60-r1*Math.cos(a)).toFixed(2));
+      ln.setAttribute('class', major?'hc-tick major':'hc-tick');
+      ticks.appendChild(ln);
+    }
+  }
+  const hHand=$('#hcHandHour'), mHand=$('#hcHandMin'), sHand=$('#hcHandSec');
+  const setHand=(el, deg, snap)=>{
+    if(!el) return;
+    if(snap){ el.classList.add('snap'); el.style.transform='rotate('+deg.toFixed(2)+'deg)'; void el.getBoundingClientRect(); el.classList.remove('snap'); }
+    else el.style.transform='rotate('+deg.toFixed(2)+'deg)';
+  };
+  let lastSec=-1, lastMin=-2, lastDay=-1, started=false, secRot=0;
   const render=()=>{
     const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds(), d=now.getDate(), mo=now.getMonth(), w=now.getDay();
     if(s===lastSec) return;
-    lastSec=s;
+    const prevSec=lastSec; lastSec=s;
     if(elSS) elSS.textContent=pad(s);
     elHM.textContent=pad(h)+"'"+pad(m);   // 与桌面插件一致：21'36 用撇号分隔时与分
+    // 秒针：连续累加角度（59→00 顺时针过 12 点不回摆）；首次渲染 / 切后台回来跳秒过大时直接吸附
+    if(sHand){
+      let snap=false;
+      if(prevSec<0){ secRot=s*6; snap=true; }
+      else { const ds=(s-prevSec+60)%60; if(ds>=1 && ds<=20) secRot+=ds*6; else { secRot=s*6; snap=true; } }
+      setHand(sHand, secRot, snap);
+    }
+    if(!started){
+      // 首帧直接吸附到当前时间，避免页面打开时指针从 12 点扫一圈
+      setHand(hHand, ((h%12)+m/60)*30, true);
+      setHand(mHand, (m+s/60)*6, true);
+    }
     if(m!==lastMin || d!==lastDay){
       const first=!started;
       lastMin=m; lastDay=d;
@@ -7474,6 +7509,7 @@ function initHofClock(){
       if(elMon) elMon.textContent=MON[mo];
       if(elWk) elWk.textContent=WK_EN[w];
       if(elDate) elDate.textContent=`${MON_T[mo]}.${d} · 周${WK_CN[w]}`;
+      if(!first){ setHand(hHand, ((h%12)+m/60)*30, false); setHand(mHand, (m+s/60)*6, false); }
       if(!first && ripple && !RW_REDUCED){ ripple.classList.remove('go'); void ripple.offsetWidth; ripple.classList.add('go'); }
       started=true;
     }

@@ -6,7 +6,7 @@
 <title>七星启动器</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
-<link rel="stylesheet" href="/static/style.css?v=20261225b">
+<link rel="stylesheet" href="/static/style.css?v=20261225c">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <script src="/static/katex/katex.min.js"></script>
@@ -26,39 +26,7 @@
 <div class="restore-widget" id="restoreWidget" title="恢复挂起的网页"><span class="rw-icon">🌐</span><span class="rw-label">恢复网页</span><span id="restoreCount" style="font-size:10px;position:absolute;top:-5px;right:-5px;background:var(--danger);color:#fff;border-radius:50%;padding:1px 5px;display:none;">0</span></div>
 
 <header class="topbar">
-  <div class="brand"><button class="sun-icon" id="sunIcon" type="button" title="七星 · 右键设置" aria-label="七星"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><polyline class="mark-line" points="6,9 10,8 11,12 7,13 13,11 16,9 18,6"/><circle class="mark-star mark-main" style="--dx:6px;--dy:1px;--d:0s" cx="6" cy="9" r="3.6"/><circle class="mark-star" style="--dx:2px;--dy:2px;--d:.05s" cx="10" cy="8" r="2.6"/><circle class="mark-star" style="--dx:1px;--dy:-2px;--d:.1s" cx="11" cy="12" r="2.6"/><circle class="mark-star" style="--dx:5px;--dy:-3px;--d:.15s" cx="7" cy="13" r="2.6"/><circle class="mark-star" style="--dx:-1px;--dy:-1px;--d:.2s" cx="13" cy="11" r="2.6"/><circle class="mark-star" style="--dx:-4px;--dy:1px;--d:.25s" cx="16" cy="9" r="2.6"/><circle class="mark-star mark-tip" style="--dx:-6px;--dy:4px;--d:.3s" cx="18" cy="6" r="2.6"/></svg></button><!-- 终焉时钟：左上角常驻。版式照桌面右侧时钟插件（05 DECEMBER / 21'36 / Dec.25），配色与装饰取《崩坏3》「终焉之律者」紫金、白羽墨迹与星尘 -->
-    <div class="hof-clock" id="hofClock" title="终焉时钟">
-      <!-- 版式照桌面右侧时钟插件：大号日号 + 月份缩写、竖排英文星期、主时间 21'36、细金线、Dec.25；
-           气质照《崩坏3》琪亚娜「终焉之律者」：虚空紫 + 鎏金 + 白羽墨迹「终焉」+ 星尘 -->
-      <span class="hc-aura" aria-hidden="true"></span>
-      <span class="hc-feather" aria-hidden="true">
-        <svg viewBox="0 0 64 72">
-          <defs>
-            <linearGradient id="hcFeatherFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fffdf6"/><stop offset="40%" stop-color="#fbe9b8"/><stop offset="76%" stop-color="#d8b4fe"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient>
-            <linearGradient id="hcFeatherQuill" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff7dc"/><stop offset="100%" stop-color="#a855f7"/></linearGradient>
-          </defs>
-          <path class="hc-feather-vane" d="M57 4C43 7 30 17 22 29C15 40 10 50 6 68C12 56 19 46 27 38C30 45 27 53 23 60C31 50 38 39 44 28C49 18 53 10 57 4Z"/>
-          <path class="hc-feather-quill" d="M58 3C50 12 40 26 28 42C21 51 13 61 5 69"/>
-        </svg>
-      </span>
-      <em class="hc-script" aria-hidden="true">终焉</em>
-      <span class="hc-day-block">
-        <span class="hc-day-num" id="hcDay">--</span>
-        <span class="hc-day-side">
-          <b class="hc-mon" id="hcMon">---</b>
-          <i class="hc-wk" id="hcWk">------</i>
-        </span>
-      </span>
-      <span class="hc-read">
-        <span class="hc-tag"><span>七星</span><i>✦</i><span class="hc-fin">终焉</span></span>
-        <span class="hc-time"><span class="hc-hm" id="hcHM">--'--</span><span class="hc-sec" id="hcSS">--</span></span>
-        <span class="hc-rule" aria-hidden="true"></span>
-        <span class="hc-date" id="hcDate">---.-- · 周-</span>
-      </span>
-      <i class="hc-star hc-star-1" aria-hidden="true">✦</i>
-      <i class="hc-star hc-star-2" aria-hidden="true">✧</i>
-      <span class="hc-ripple" id="hcRipple" aria-hidden="true"></span>
-    </div></div>
+  <div class="brand"><button class="sun-icon" id="sunIcon" type="button" title="七星 · 右键设置" aria-label="七星"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><polyline class="mark-line" points="6,9 10,8 11,12 7,13 13,11 16,9 18,6"/><circle class="mark-star mark-main" style="--dx:6px;--dy:1px;--d:0s" cx="6" cy="9" r="3.6"/><circle class="mark-star" style="--dx:2px;--dy:2px;--d:.05s" cx="10" cy="8" r="2.6"/><circle class="mark-star" style="--dx:1px;--dy:-2px;--d:.1s" cx="11" cy="12" r="2.6"/><circle class="mark-star" style="--dx:5px;--dy:-3px;--d:.15s" cx="7" cy="13" r="2.6"/><circle class="mark-star" style="--dx:-1px;--dy:-1px;--d:.2s" cx="13" cy="11" r="2.6"/><circle class="mark-star" style="--dx:-4px;--dy:1px;--d:.25s" cx="16" cy="9" r="2.6"/><circle class="mark-star mark-tip" style="--dx:-6px;--dy:4px;--d:.3s" cx="18" cy="6" r="2.6"/></svg></button><span class="brand-text"><span class="brand-main">七星</span><span class="brand-sub">SEVEN STARS · Septem Stellae</span></span></div>
   <div class="search-bar-wrap">
     <div class="search-bar-inner" id="searchBarInner">
       <span class="search-bar-icon">🔍</span>
@@ -75,7 +43,6 @@
 
   <div class="top-actions">
     <button class="top-btn" id="freeSitesBtn" title="整合包软件">🌐</button>
-    <button class="top-btn has-kbd" id="notesBtn" title="备忘录（按 Tab 唤出快捷轮盘）">📝<span class="btn-kbd" aria-hidden="true">Tab</span></button>
     <button class="music-btn" id="musicLibBtn" title="音乐库">🎵</button>
     <button class="top-btn" id="menuBtn" title="推荐网页">☰</button>
     <div class="api-tip-wrap" id="apiTipWrap">
@@ -93,6 +60,61 @@
     </div>
   </div>
 </header>
+
+<!-- 终焉时钟：右上角悬浮。版式照桌面右侧时钟插件（大号日号 + 月份缩写 / 竖排英文星期 / 21'36 / Dec.25）；
+     左侧为《崩坏3》琪亚娜「终焉之律者」紫金表盘：星轨外环、鎏金刻度、三根指针（秒针带回弹）、整分鎏金涟漪，白羽墨迹「终焉」与星尘点缀 -->
+<div class="hof-clock" id="hofClock" title="终焉时钟">
+  <span class="hc-aura" aria-hidden="true"></span>
+  <span class="hc-feather" aria-hidden="true">
+    <svg viewBox="0 0 64 72">
+      <defs>
+        <linearGradient id="hcFeatherFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fffdf6"/><stop offset="40%" stop-color="#fbe9b8"/><stop offset="76%" stop-color="#d8b4fe"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient>
+        <linearGradient id="hcFeatherQuill" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff7dc"/><stop offset="100%" stop-color="#a855f7"/></linearGradient>
+      </defs>
+      <path class="hc-feather-vane" d="M57 4C43 7 30 17 22 29C15 40 10 50 6 68C12 56 19 46 27 38C30 45 27 53 23 60C31 50 38 39 44 28C49 18 53 10 57 4Z"/>
+      <path class="hc-feather-quill" d="M58 3C50 12 40 26 28 42C21 51 13 61 5 69"/>
+    </svg>
+  </span>
+  <em class="hc-script" aria-hidden="true">终焉</em>
+  <span class="hc-dial" aria-hidden="true">
+    <svg viewBox="0 0 120 120">
+      <defs>
+        <radialGradient id="hcDialHalo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#a855f7" stop-opacity=".5"/><stop offset="62%" stop-color="#7c3aed" stop-opacity=".22"/><stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/></radialGradient>
+        <radialGradient id="hcDialBg" cx="50%" cy="42%" r="64%"><stop offset="0%" stop-color="#4a2588" stop-opacity=".97"/><stop offset="56%" stop-color="#221246" stop-opacity=".97"/><stop offset="100%" stop-color="#0c061e" stop-opacity=".98"/></radialGradient>
+        <linearGradient id="hcDialRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff7dc"/><stop offset="30%" stop-color="#f9e7b0"/><stop offset="64%" stop-color="#c084fc"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient>
+        <linearGradient id="hcDialHand" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#c084fc"/><stop offset="52%" stop-color="#f9e7b0"/><stop offset="100%" stop-color="#fffdf2"/></linearGradient>
+        <linearGradient id="hcDialSec" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#7c3aed"/><stop offset="100%" stop-color="#f0abfc"/></linearGradient>
+      </defs>
+      <circle class="hc-dial-halo" cx="60" cy="60" r="60" fill="url(#hcDialHalo)"/>
+      <circle class="hc-dial-orbit" cx="60" cy="60" r="58.4"/>
+      <circle class="hc-dial-face" cx="60" cy="60" r="44.6" fill="url(#hcDialBg)"/>
+      <circle class="hc-dial-rim" cx="60" cy="60" r="44.6" stroke="url(#hcDialRim)"/>
+      <g class="hc-dial-ticks" id="hcTicks"></g>
+      <g class="hc-dial-orbit-star"><circle cx="60" cy="1.6" r="2"/><circle cx="118.4" cy="60" r="1.3"/><circle cx="60" cy="118.4" r="1.3"/><circle cx="1.6" cy="60" r="1.3"/></g>
+      <g class="hc-hand hc-hand-hour" id="hcHandHour"><line x1="60" y1="62" x2="60" y2="33"/></g>
+      <g class="hc-hand hc-hand-min" id="hcHandMin"><line x1="60" y1="64" x2="60" y2="19"/></g>
+      <g class="hc-hand hc-hand-sec" id="hcHandSec"><line x1="60" y1="73" x2="60" y2="13"/><circle cx="60" cy="78" r="1.9"/></g>
+      <circle class="hc-dial-hub" cx="60" cy="60" r="4.4"/>
+      <circle class="hc-dial-hub-dot" cx="60" cy="60" r="1.7"/>
+    </svg>
+  </span>
+  <span class="hc-day-block">
+    <span class="hc-day-num" id="hcDay">--</span>
+    <span class="hc-day-side">
+      <b class="hc-mon" id="hcMon">---</b>
+      <i class="hc-wk" id="hcWk">------</i>
+    </span>
+  </span>
+  <span class="hc-read">
+    <span class="hc-tag"><span>终焉</span><i>✦</i><span class="hc-fin">律者</span></span>
+    <span class="hc-time"><span class="hc-hm" id="hcHM">--'--</span><span class="hc-sec" id="hcSS">--</span></span>
+    <span class="hc-rule" aria-hidden="true"></span>
+    <span class="hc-date" id="hcDate">---.-- · 周-</span>
+  </span>
+  <i class="hc-star hc-star-1" aria-hidden="true">✦</i>
+  <i class="hc-star hc-star-2" aria-hidden="true">✧</i>
+  <span class="hc-ripple" id="hcRipple" aria-hidden="true"></span>
+</div>
 
 <main class="main">
   <div class="row-title" id="rowTitle">
@@ -1080,6 +1102,6 @@
   <button class="btn ghost sun-shell-only" id="shellHideBtn" type="button" style="display:none;">隐藏到桌面（Ctrl+Alt+S）</button>
 </div>
 
-<script src="/static/app.js?v=20261225b"></script>
+<script src="/static/app.js?v=20261225c"></script>
 </body>
 </html>
