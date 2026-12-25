@@ -133,6 +133,25 @@ async function openWebApp(){
   const r = await api('/api/open-webapp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:origin+'/'})});
   if(!r || !r.ok) showMessage('打开失败',(r&&r.message)||'未知错误');
 }
+// 快捷轮盘「工作站」：本机 9191 端口的个人工作站（整合包里登记的「个人工作站 Personal Workstation」）。
+// 服务已在跑 → 直接用系统浏览器打开；没在跑 → 先拉起整合包里的启动程序（它会自启 Node 服务并打开浏览器）。
+async function openWorkstation(){
+  const url='http://127.0.0.1:9191/';
+  const alive=async()=>{ try{ const c=new AbortController(); const t=setTimeout(()=>c.abort(),800); await fetch(url,{mode:'no-cors',cache:'no-store',signal:c.signal}); clearTimeout(t); return true; }catch(_){ return false; } };
+  if(await alive()){
+    await _releaseTopForExternal();
+    const r=await api('/api/open-webapp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
+    if(!r || !r.ok) showMessage('打开失败',(r&&r.message)||'未知错误');
+    return;
+  }
+  let ws=null;
+  try{ const list=(SOFTWARE&&SOFTWARE.length)?SOFTWARE:await loadSoftware(true); ws=(list||[]).find(s=>/工作站/.test(s.name||''))||null; }catch(_){}
+  if(!ws){ showMessage('未找到工作站','整合包中没有登记「个人工作站」，请先在整合包软件中心添加 个人工作站.exe。'); return; }
+  await _releaseTopForExternal();
+  const r=await api('/api/software/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:ws.id})});
+  if(r && r.ok){ showToast('工作站启动中','个人工作站正在启动，浏览器会自动打开 127.0.0.1:9191'); }
+  else showMessage('启动失败',(r&&r.message)||'未知错误');
+}
 
 // ===== 卡片右键上下文菜单（第一批） =====
 async function launchCardApp(app){
@@ -662,6 +681,7 @@ function initMusicPlayer() {
   // 键盘 WSAD：弹窗打开时生效
   musicKbHandler=e=>{
     const modal=$('#musicLibModal'); if(!modal||!modal.classList.contains('show')) return;
+    if(isRadialWheelOpen()) return;  // 快捷轮盘盖在最上面时不操作背后的音乐列表
     if(focusedTextEntry()) return;  // 输入框/分组名聚焦时，W/S/Enter 让位给文本输入，不导航列表
     const items=$$('#mlList .ml-item'); if(!items.length) return;
     const key=e.key.toLowerCase();
@@ -1740,6 +1760,7 @@ function clearSelection(){
 }
 // 返回主界面：挂起网页 / 关闭 AI、备忘录、锚点与所有弹窗，再取消卡片选中并把壳降回底层
 function backToMain(){
+  closeRadialWheel();
   if($('#webviewPanel') && $('#webviewPanel').classList.contains('show')) suspendWebview();
   closeAiPanel();
   const notes=$('#notesModal'); if(notes && notes.classList.contains('show')){ suspendNote(); }
@@ -5954,8 +5975,8 @@ function setupClickOutside() {
     // 此时 closest 找不到所在弹窗，不能再按"点了空白"处理，否则会误把整个面板挂起关掉
     if(tgt && tgt.nodeType===1 && tgt.isConnected===false) return;
     // 来自任意弹窗（含刚被关闭的子弹窗，如添加软件 / 目录扫描的关闭、取消按钮）或网页面板内部：不算点空白
-    if(tgt && tgt.closest && tgt.closest('.modal,#webviewPanel,#aiPanel')) return;
-    if(tgt.closest('.topbar,.side-dock,.side-dock-right,.suspend-dock,.top-actions,.search-bar-wrap,.site-card,.rec-item,.sort-item,.note-item,.dock-btn,.app-dock-btn,.suspend-item,.hub-btn,.sun-menu,.ctx-menu,.user-tip,.hub-pop,#restoreWidget,.math-sym-panel,#searchResults,#messageModal,.card')) return;
+    if(tgt && tgt.closest && tgt.closest('.modal,#webviewPanel,#aiPanel,#radialWheel')) return;
+    if(tgt.closest('.topbar,.side-dock,.side-dock-right,.suspend-dock,.top-actions,.search-bar-wrap,.site-card,.rec-item,.sort-item,.note-item,.dock-btn,.app-dock-btn,.suspend-item,.hub-btn,.sun-menu,.ctx-menu,.user-tip,.hub-pop,#restoreWidget,.math-sym-panel,#searchResults,#messageModal,#shortcutsBtn,.card')) return;
     suspendPanel(top);
   });
   on(document, 'click', function(e){
@@ -5966,6 +5987,7 @@ function setupClickOutside() {
   // 主界面点击空白（非控件、无浮层）时取消卡片选中高亮；点卡片/控件本身不清除
   on(document, 'click', function(e){
     if(anyModalOpen()) return;
+    if($('#radialWheel') && $('#radialWheel').classList.contains('show')) return;
     if($('#webviewPanel') && $('#webviewPanel').classList.contains('show')) return;
     if($('#aiPanel') && $('#aiPanel').classList.contains('show')) return;
     if(e.target.closest('.card,.side-dock,.side-dock-right,.topbar,.top-actions,.search-bar-wrap,.sun-menu,.ctx-menu,.user-tip,.site-card,.rec-item,.sort-item,.note-item,.dock-btn,.app-dock-btn,.suspend-item,.restore-widget,.math-sym-panel,.webview-panel,.ai-panel,.modal.show,.hub-pop,.hub-btn')) return;
@@ -5973,6 +5995,7 @@ function setupClickOutside() {
   });
   // 右键：把当前打开的七星面板挂起到右栏（已有专门右键菜单的控件、输入框除外）
   on(document,'contextmenu',function(e){
+    if(e.target.closest('#radialWheel')){ if(RW_OPEN) e.preventDefault(); return; }
     if(e.target.closest('input,textarea,[contenteditable="true"]')){ return; }
     let el=e.target.closest('.modal.show,#webviewPanel,#aiPanel');
     if(!el){
@@ -6020,7 +6043,7 @@ function reclaimIdleMemory(){
 document.addEventListener('DOMContentLoaded', () => {
   try{
   ensureDomForNewFeatures();
-  initAudio(); initMusicPlayer(); initWallSound(); initAnimToggle(); initSunFeature(); initShellFeature(); bindSoftwareCatTabs(); setupClickOutside(); startReminderPoll();
+  initAudio(); initMusicPlayer(); initWallSound(); initAnimToggle(); initSunFeature(); initShellFeature(); bindSoftwareCatTabs(); setupClickOutside(); startReminderPoll(); initHofClock(); initRadialWheel();
   // 各弹窗标题栏可整体拖动（备忘录侧栏标题、菜单标签行同样生效）
   $$('.modal').forEach(bindModalHeadDrag);
 
@@ -6163,9 +6186,8 @@ document.addEventListener('DOMContentLoaded', () => {
     openModal('#settingsModal'); renderSettings(); paintSettingsInit();
   }
   on($('#settingsBtn'), 'click', openSettingsPanel);
-  const brandSettingsBtn=$('#brandSettingsBtn');
-  if(brandSettingsBtn) on(brandSettingsBtn, 'click', openWebApp);
-  
+  // 左上角「网页版」图标已移除：网页版入口改由 Tab 快捷轮盘 / 顶栏侧提供，openWebApp 保留复用
+
   on($('#userBtn'), 'click', () => {
     const p = DATA.profile || {};
     if($('#profileNick')) $('#profileNick').value = p.nickname || ''; if($('#profileBirthday')) $('#profileBirthday').value = p.birthday || ''; if($('#profileAge')) $('#profileAge').value = p.age || ''; if($('#profileSign')) $('#profileSign').value = p.signature || '';
@@ -6749,6 +6771,17 @@ document.addEventListener('DOMContentLoaded', () => {
   on(document,'click',e=>{ const p=$('#mathSymPanel'); if(!p||p.style.display==='none') return; if(!e.target.closest('#mathSymPanel') && !e.target.closest('#anchorSymBtn') && !e.target.closest('#noteMathBtn')) closeMathSymPanel(); });
 
   on(document, 'keydown', e => {
+    // ===== 快捷轮盘（GTA5 风格）：Tab 唤出 / 退出；打开后鼠标滑动高亮扇区，左键或 Enter 进入；Esc 退出 =====
+    // 焦点在文本框 / 富文本编辑器里时让位给原生 Tab（缩进、切焦点），不抢键
+    if(e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && !focusedTextEntry()){
+      e.preventDefault(); toggleRadialWheel(); return;
+    }
+    if(RW_OPEN){
+      e.preventDefault();
+      if(e.key === 'Escape'){ closeRadialWheel(); }
+      else if(e.key === 'Enter'){ if(rwSel >= 0) activateRadialWheel(); }
+      return;
+    }
     if(e.ctrlKey && e.key === 's'){ if($('#notesModal') && $('#notesModal').classList.contains('show')){ e.preventDefault(); saveCurrentNote(); } return; }
     // ESC：等价点击空白处 —— 挂起网页 / 关闭 AI 面板 / 挂起备忘录 / 关闭弹窗。
     // 焦点在文本输入控件时只收回小浮层，不关闭主面板/弹窗，避免误丢已填或未保存内容。
@@ -7274,3 +7307,146 @@ document.addEventListener('DOMContentLoaded', () => {
   }).catch(e=>{ try{ if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('REFRESH_ERR '+(e&&(e.stack||e.message)||e)); }catch(_){} });
   }catch(err){ try{ if(window.shellAPI&&window.shellAPI.diag) window.shellAPI.diag('INIT_ERR '+(err&&(err.stack||err.message)||err)); }catch(_){} }
 });
+
+// ==================== 快捷轮盘（GTA5 风格 · Tab）与终焉时钟 ====================
+// 轮盘：Tab 唤出全屏径向菜单 → 鼠标按方向滑动高亮扇区（中心圆盘不选中）→ 左键 / Enter 进入对应页面 → Tab / Esc 退出。
+// 8 个扇区自正上方起顺时针：网页版 · 工作站 · 整合包 · 设置 · 推荐网页 · 音乐库 · 备忘录 · 主界面。
+let RW_OPEN = false, rwSel = -1, rwBuilt = false;
+const RW_REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function isRadialWheelOpen(){ return RW_OPEN; }
+const WHEEL_ITEMS = [
+  { id:'web',      icon:'🌐', label:'网页版',   desc:'在浏览器打开七星网页版',       run:()=>openWebApp() },
+  { id:'work',     icon:'🖥', label:'工作站',   desc:'打开个人工作站（本地 9191）',  run:()=>openWorkstation() },
+  { id:'pack',     icon:'🧰', label:'整合包',   desc:'整合包软件中心',               run:()=>{ const b=$('#freeSitesBtn'); if(b) b.click(); } },
+  { id:'settings', icon:'⚙', label:'设置',     desc:'启动器设置',                   run:()=>{ const b=$('#settingsBtn'); if(b) b.click(); } },
+  { id:'menu',     icon:'☰', label:'推荐网页', desc:'推荐网页与收藏',               run:()=>{ const b=$('#menuBtn'); if(b) b.click(); } },
+  { id:'music',    icon:'🎵', label:'音乐库',   desc:'打开音乐库',                   run:()=>{ const b=$('#musicLibBtn'); if(b) b.click(); } },
+  { id:'notes',    icon:'📝', label:'备忘录',   desc:'打开备忘录',                   run:()=>{ const b=$('#notesBtn'); if(b) b.click(); } },
+  { id:'home',     icon:'🏠', label:'主界面',   desc:'收起浮层，回到主界面',         run:()=>backToMain() },
+];
+// 单个扇区路径：圆环（外径 252 / 内径 124，圆心 280,280），每格 45°，格间留 2.4° 缝隙
+function wheelSectorPath(i){
+  const R0=124, R1=252, C=280, GAP=2.4;
+  const a0=(-90+i*45+GAP/2)*Math.PI/180, a1=(-90+(i+1)*45-GAP/2)*Math.PI/180;
+  const pt=(r,a)=>[(C+r*Math.cos(a)).toFixed(2),(C+r*Math.sin(a)).toFixed(2)];
+  const A=pt(R1,a0), B=pt(R1,a1), D=pt(R0,a1), E=pt(R0,a0);
+  return `M${A[0]} ${A[1]} A${R1} ${R1} 0 0 1 ${B[0]} ${B[1]} L${D[0]} ${D[1]} A${R0} ${R0} 0 0 0 ${E[0]} ${E[1]} Z`;
+}
+function buildRadialWheel(){
+  if(rwBuilt) return;
+  const secG=$('#rwSectors'), itemG=$('#rwItems'); if(!secG||!itemG) return;
+  const NS='http://www.w3.org/2000/svg';
+  WHEEL_ITEMS.forEach((it,i)=>{
+    const p=document.createElementNS(NS,'path');
+    p.setAttribute('d', wheelSectorPath(i));
+    p.setAttribute('class','rw-sector'); p.dataset.i=String(i);
+    secG.appendChild(p);
+    // 条目按扇区中线摆放在环带中段（半径 188 / 560 → 百分比定位，随舞台响应式缩放）
+    const mid=(-90+(i+0.5)*45)*Math.PI/180, R=188;
+    const btn=document.createElement('button');
+    btn.type='button'; btn.className='rw-item'; btn.dataset.i=String(i); btn.tabIndex=-1;
+    btn.style.left=(50+(R*Math.cos(mid))/5.6).toFixed(2)+'%';
+    btn.style.top=(50+(R*Math.sin(mid))/5.6).toFixed(2)+'%';
+    btn.innerHTML=`<span class="rw-item-icon">${it.icon}</span><span class="rw-item-label">${escapeHtml(it.label)}</span>`;
+    itemG.appendChild(btn);
+  });
+  rwBuilt=true;
+}
+// 指针坐标 → 扇区下标（-1 = 落中心圆盘/在舞台外缘附近），360° 全方向都可滑到
+function wheelIndexFromPoint(x,y){
+  const stage=$('#rwStage'); if(!stage) return -1;
+  const r=stage.getBoundingClientRect(); if(!r.width) return -1;
+  const cx=r.left+r.width/2, cy=r.top+r.height/2;
+  const dx=x-cx, dy=y-cy, dist=Math.hypot(dx,dy), scale=r.width/560;
+  if(dist < 80*scale) return -1;  // 中心圆盘：不选中，点一下等于取消退出
+  let deg=Math.atan2(dx,-dy)*180/Math.PI; if(deg<0) deg+=360;
+  return Math.floor(((deg+22.5)%360)/45);
+}
+function paintWheelSel(i){
+  if(i===rwSel) return;
+  const prev=rwSel; rwSel=i;
+  $$('#radialWheel .rw-sector').forEach((el,k)=>el.classList.toggle('active',k===i));
+  $$('#radialWheel .rw-item').forEach((el,k)=>el.classList.toggle('active',k===i));
+  const root=$('#radialWheel'); if(root) root.classList.toggle('has-sel', i>=0);
+  const it=i>=0?WHEEL_ITEMS[i]:null;
+  if($('#rwHubIcon')) $('#rwHubIcon').textContent=it?it.icon:'✦';
+  if($('#rwHubLabel')) $('#rwHubLabel').textContent=it?it.label:'快捷轮盘';
+  if($('#rwHubDesc')) $('#rwHubDesc').textContent=it?it.desc:'移动鼠标选择 · 左键进入';
+  if(i>=0 && prev!==-2) soundTick();
+}
+function openRadialWheel(){
+  const root=$('#radialWheel'); if(!root) return;
+  buildRadialWheel();
+  const ae=document.activeElement; if(ae && ae!==document.body && ae.blur){ try{ ae.blur(); }catch(_){} }
+  RW_OPEN=true; rwSel=-2; paintWheelSel(-1);
+  root.classList.add('show'); root.setAttribute('aria-hidden','false');
+  soundClick();
+}
+function closeRadialWheel(){
+  const root=$('#radialWheel'); if(!root||!RW_OPEN) return;
+  RW_OPEN=false; rwSel=-2; paintWheelSel(-1); rwSel=-1;
+  root.classList.remove('show'); root.setAttribute('aria-hidden','true');
+}
+function toggleRadialWheel(){ if(RW_OPEN) closeRadialWheel(); else openRadialWheel(); }
+function activateRadialWheel(){
+  if(!RW_OPEN) return;
+  const it=rwSel>=0?WHEEL_ITEMS[rwSel]:null;
+  closeRadialWheel();
+  if(!it) return;
+  soundClick();
+  // 先收起轮盘再触发目标动作：关闭与弹窗打开错开一帧，避免同帧叠加重排
+  setTimeout(()=>{ try{ it.run(); }catch(err){ console.error('WHEEL_RUN', err); } }, 0);
+}
+function initRadialWheel(){
+  const root=$('#radialWheel'); if(!root) return;
+  buildRadialWheel();
+  on(root,'mousemove',e=>{ if(RW_OPEN) paintWheelSel(wheelIndexFromPoint(e.clientX,e.clientY)); });
+  on(root,'mouseleave',()=>{ if(RW_OPEN) paintWheelSel(-1); });
+  on(root,'click',e=>{
+    if(!RW_OPEN) return;
+    e.preventDefault(); e.stopPropagation();
+    if(rwSel>=0) activateRadialWheel(); else closeRadialWheel(); // 中心盘 / 尚未滑向扇区时点击 = 取消退出
+  });
+  on(root,'contextmenu',e=>{ if(RW_OPEN){ e.preventDefault(); e.stopPropagation(); closeRadialWheel(); } });
+  window.__radialWheel={ open:openRadialWheel, close:closeRadialWheel, toggle:toggleRadialWheel, isOpen:isRadialWheelOpen, items:WHEEL_ITEMS, select:(i)=>paintWheelSel(i), activate:activateRadialWheel };
+}
+
+// 终焉时钟：生成 60 格刻度（每 5 格为鎏金大刻度），每秒推进秒针（回弹缓动），整分钟播一次表盘外圈涟漪
+function initHofClock(){
+  const root=$('#hofClock'); if(!root) return;
+  const ticks=$('#hcTicks');
+  if(ticks){
+    let s='';
+    for(let i=0;i<60;i++){
+      const major=i%5===0;
+      s+=`<line x1="32" y1="${major?'3.6':'4.8'}" x2="32" y2="${major?'8.4':'6.4'}" transform="rotate(${i*6} 32 32)" class="hc-tick${major?' hc-tick-major':''}"/>`;
+    }
+    ticks.innerHTML=s;
+  }
+  const elH=$('#hcHour'), elM=$('#hcMin'), elS=$('#hcSec'), elHM=$('#hcHM'), elSS=$('#hcSS'), elDate=$('#hcDate'), ripple=$('#hcRipple');
+  if(!elH||!elM||!elS||!elHM) return;
+  const pad=n=>n<10?'0'+n:''+n;
+  const WEEK=['日','一','二','三','四','五','六'];
+  let lastSec=-1, lastMin=-2, lastDay=-1, started=false;
+  const render=()=>{
+    const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds(), d=now.getDate();
+    if(s===lastSec) return;
+    lastSec=s;
+    if(elSS) elSS.textContent=pad(s);
+    elHM.textContent=pad(h)+':'+pad(m);
+    elS.style.transform=`rotate(${s*6}deg)`;
+    if(m!==lastMin || d!==lastDay){
+      const first=!started;
+      lastMin=m; lastDay=d;
+      elM.style.transform=`rotate(${(m+s/60)*6}deg)`;
+      elH.style.transform=`rotate(${(((h%12)+m/60)*30)%360}deg)`;
+      if(elDate) elDate.textContent=`${now.getMonth()+1}月${d}日 周${WEEK[now.getDay()]}`;
+      if(!first && ripple && !RW_REDUCED){ ripple.classList.remove('go'); void ripple.offsetWidth; ripple.classList.add('go'); }
+      started=true;
+    }
+  };
+  render();
+  root.classList.add('hc-ready');   // 首帧落位后再启用指针过渡，避免开场从 0 点甩到当前时间
+  setInterval(render, 200);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ lastSec=-1; render(); } });
+}

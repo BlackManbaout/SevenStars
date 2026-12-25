@@ -6,7 +6,7 @@
 <title>七星启动器</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
-<link rel="stylesheet" href="/static/style.css?v=20261208b6">
+<link rel="stylesheet" href="/static/style.css?v=20261225a">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <script src="/static/katex/katex.min.js"></script>
@@ -26,7 +26,32 @@
 <div class="restore-widget" id="restoreWidget" title="恢复挂起的网页"><span class="rw-icon">🌐</span><span class="rw-label">恢复网页</span><span id="restoreCount" style="font-size:10px;position:absolute;top:-5px;right:-5px;background:var(--danger);color:#fff;border-radius:50%;padding:1px 5px;display:none;">0</span></div>
 
 <header class="topbar">
-  <div class="brand"><button class="sun-icon" id="sunIcon" type="button" title="七星 · 右键设置" aria-label="七星"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><polyline class="mark-line" points="6,9 10,8 11,12 7,13 13,11 16,9 18,6"/><circle class="mark-star mark-main" style="--dx:6px;--dy:1px;--d:0s" cx="6" cy="9" r="3.6"/><circle class="mark-star" style="--dx:2px;--dy:2px;--d:.05s" cx="10" cy="8" r="2.6"/><circle class="mark-star" style="--dx:1px;--dy:-2px;--d:.1s" cx="11" cy="12" r="2.6"/><circle class="mark-star" style="--dx:5px;--dy:-3px;--d:.15s" cx="7" cy="13" r="2.6"/><circle class="mark-star" style="--dx:-1px;--dy:-1px;--d:.2s" cx="13" cy="11" r="2.6"/><circle class="mark-star" style="--dx:-4px;--dy:1px;--d:.25s" cx="16" cy="9" r="2.6"/><circle class="mark-star mark-tip" style="--dx:-6px;--dy:4px;--d:.3s" cx="18" cy="6" r="2.6"/></svg></button><span class="brand-text"><span class="brand-main">七星</span><span class="brand-sub">SEVEN STARS · Septem Stellae</span></span><button class="brand-settings brand-webapp" id="brandSettingsBtn" type="button" title="进入网页版" aria-label="进入网页版"><img src="/static/ico/icon.png" alt="" onerror="this.remove()"></button></div>
+  <div class="brand"><button class="sun-icon" id="sunIcon" type="button" title="七星 · 右键设置" aria-label="七星"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><polyline class="mark-line" points="6,9 10,8 11,12 7,13 13,11 16,9 18,6"/><circle class="mark-star mark-main" style="--dx:6px;--dy:1px;--d:0s" cx="6" cy="9" r="3.6"/><circle class="mark-star" style="--dx:2px;--dy:2px;--d:.05s" cx="10" cy="8" r="2.6"/><circle class="mark-star" style="--dx:1px;--dy:-2px;--d:.1s" cx="11" cy="12" r="2.6"/><circle class="mark-star" style="--dx:5px;--dy:-3px;--d:.15s" cx="7" cy="13" r="2.6"/><circle class="mark-star" style="--dx:-1px;--dy:-1px;--d:.2s" cx="13" cy="11" r="2.6"/><circle class="mark-star" style="--dx:-4px;--dy:1px;--d:.25s" cx="16" cy="9" r="2.6"/><circle class="mark-star mark-tip" style="--dx:-6px;--dy:4px;--d:.3s" cx="18" cy="6" r="2.6"/></svg></button><!-- 终焉时钟：参考《崩坏3》琪亚娜「终焉之律者」的视觉语言（虚空紫 + 鎏金 + 星尘），顶在屏幕左上角，取代原品牌文字区 -->
+    <div class="hof-clock" id="hofClock" title="终焉时钟">
+      <div class="hc-dial" aria-hidden="true">
+        <span class="hc-aura"></span>
+        <span class="hc-face"></span>
+        <svg class="hc-svg" viewBox="0 0 64 64">
+          <defs>
+            <linearGradient id="hcArcGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f9e7b0"/><stop offset="45%" stop-color="#c084fc"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient>
+            <linearGradient id="hcHandGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff7dc"/><stop offset="100%" stop-color="#f1c56d"/></linearGradient>
+          </defs>
+          <circle class="hc-orbit" cx="32" cy="32" r="30.4"/>
+          <g class="hc-ticks" id="hcTicks"></g>
+          <line class="hc-hand hc-hand-hour" id="hcHour" x1="32" y1="34" x2="32" y2="18"/>
+          <line class="hc-hand hc-hand-min" id="hcMin" x1="32" y1="35" x2="32" y2="10"/>
+          <line class="hc-hand hc-hand-sec" id="hcSec" x1="32" y1="38" x2="32" y2="8"/>
+          <circle class="hc-pin-glow" cx="32" cy="32" r="3.8"/>
+          <circle class="hc-pin" cx="32" cy="32" r="1.7"/>
+        </svg>
+        <span class="hc-ripple" id="hcRipple"></span>
+      </div>
+      <div class="hc-read">
+        <div class="hc-label"><span class="hc-brand">七星</span><span class="hc-sep">·</span><span class="hc-finality">终焉</span></div>
+        <div class="hc-time"><span id="hcHM">--:--</span><span class="hc-sec" id="hcSS">--</span></div>
+        <div class="hc-date" id="hcDate">--月--日 周-</div>
+      </div>
+    </div></div>
   <div class="search-bar-wrap">
     <div class="search-bar-inner" id="searchBarInner">
       <span class="search-bar-icon">🔍</span>
@@ -43,7 +68,7 @@
 
   <div class="top-actions">
     <button class="top-btn" id="freeSitesBtn" title="整合包软件">🌐</button>
-    <button class="top-btn" id="notesBtn" title="备忘录">📝</button>
+    <button class="top-btn has-kbd" id="notesBtn" title="备忘录（按 Tab 唤出快捷轮盘）">📝<span class="btn-kbd" aria-hidden="true">Tab</span></button>
     <button class="music-btn" id="musicLibBtn" title="音乐库">🎵</button>
     <button class="top-btn" id="menuBtn" title="推荐网页">☰</button>
     <div class="api-tip-wrap" id="apiTipWrap">
@@ -857,6 +882,12 @@
       <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd></span><span class="sc-desc">返回主界面（关闭浮层并取消选中抬升）</span></div>
     </div>
     <div class="sc-group">
+      <div class="sc-group-title">快捷轮盘（GTA5 式径向菜单）</div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Tab</kbd></span><span class="sc-desc">唤出 / 退出快捷轮盘（网页版 · 工作站 · 整合包 · 设置 · 推荐网页 · 音乐库 · 备忘录 · 主界面）</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>鼠标滑动</kbd> + <kbd>左键</kbd></span><span class="sc-desc">滑向扇区高亮后点击进入对应页面（也可按 Enter）</span></div>
+      <div class="sc-row"><span class="sc-keys"><kbd>Esc</kbd></span><span class="sc-desc">退出快捷轮盘（不进入任何页面）</span></div>
+    </div>
+    <div class="sc-group">
       <div class="sc-group-title">面板内本地键盘（壳已聚焦时）</div>
       <div class="sc-row"><span class="sc-keys"><kbd>A</kbd> / <kbd>D</kbd></span><span class="sc-desc">左右切换卡片</span></div>
       <div class="sc-row"><span class="sc-keys"><kbd>W</kbd> / <kbd>S</kbd></span><span class="sc-desc">上下移动 / 切换分类</span></div>
@@ -964,6 +995,37 @@
   </div>
 </div>
 
+<!-- GTA5 风格快捷轮盘：Tab 唤出，鼠标滑动高亮扇区，左键进入对应页面，Tab / Esc 退出（扇区与条目由 app.js 按 WHEEL_ITEMS 生成） -->
+<div class="radial-wheel" id="radialWheel" aria-hidden="true" role="dialog" aria-label="快捷轮盘">
+  <div class="rw-veil"></div>
+  <div class="rw-stage" id="rwStage">
+    <svg class="rw-ring" viewBox="0 0 560 560" aria-hidden="true">
+      <defs>
+        <linearGradient id="rwSectorOn" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="rgba(59,130,246,.66)"/>
+          <stop offset="55%" stop-color="rgba(99,102,241,.48)"/>
+          <stop offset="100%" stop-color="rgba(168,85,247,.44)"/>
+        </linearGradient>
+        <linearGradient id="rwEdge" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="rgba(255,255,255,.20)"/>
+          <stop offset="100%" stop-color="rgba(255,255,255,.52)"/>
+        </linearGradient>
+      </defs>
+      <circle class="rw-deco" cx="280" cy="280" r="268"/>
+      <circle class="rw-deco rw-deco-in" cx="280" cy="280" r="258"/>
+      <g id="rwSectors"></g>
+      <circle class="rw-hub-ring" cx="280" cy="280" r="118"/>
+    </svg>
+    <div class="rw-items" id="rwItems"></div>
+    <div class="rw-hub" id="rwHub">
+      <div class="rw-hub-icon" id="rwHubIcon">✦</div>
+      <div class="rw-hub-label" id="rwHubLabel">快捷轮盘</div>
+      <div class="rw-hub-desc" id="rwHubDesc">移动鼠标选择 · 左键进入</div>
+    </div>
+  </div>
+  <div class="rw-hint"><kbd>鼠标滑动</kbd> 选择 · <kbd>左键</kbd> 进入 · <kbd>Tab</kbd> / <kbd>Esc</kbd> 退出</div>
+</div>
+
 <div id="goldLayer" class="gold-layer" aria-hidden="true">
   <svg viewBox="0 0 1600 900" preserveAspectRatio="none">
     <defs>
@@ -1011,6 +1073,6 @@
   <button class="btn ghost sun-shell-only" id="shellHideBtn" type="button" style="display:none;">隐藏到桌面（Ctrl+Alt+S）</button>
 </div>
 
-<script src="/static/app.js?v=20261208b6"></script>
+<script src="/static/app.js?v=20261225a"></script>
 </body>
 </html>

@@ -2346,3 +2346,93 @@ body.floating-open *::after { animation-play-state: running !important; }
 #appDetailModal .btn.ghost { background:rgba(214,214,222,.08); border-color:rgba(214,214,222,.3); color:var(--text-1); }
 #appDetailModal .btn.primary { background:#d6d6de; border-color:#d6d6de; color:#131316; }
 #appDetailModal .sc-dir-icon { color:var(--accent-soft); }
+
+/* ==================== 终焉时钟（左上角） ====================
+   参考《崩坏3》琪亚娜「终焉之律者」的视觉语言：虚空紫星尘表盘 + 鎏金指针 + 紫金渐变数字，
+   滴答走时（秒针带回弹）、整分时鎏金涟漪脉冲；纯 CSS 动画 + 每 200ms 一次的轻量对时。 */
+.hof-clock { flex:0 0 auto; display:flex; align-items:center; gap:11px; height:60px; padding:0 10px 0 2px; letter-spacing:normal; font-weight:400; }
+.hc-dial { position:relative; width:56px; height:56px; flex:0 0 auto; }
+.hc-aura { position:absolute; inset:-7px; border-radius:50%; pointer-events:none; opacity:.62; filter:blur(7px);
+  background:conic-gradient(from 0deg, rgba(168,85,247,0) 0deg, rgba(192,132,252,.85) 72deg, rgba(249,231,176,.95) 150deg, rgba(168,85,247,.22) 232deg, rgba(147,51,234,.78) 312deg, rgba(168,85,247,0) 360deg);
+  animation:hcAura 12s linear infinite; }
+.hc-face { position:absolute; inset:2px; border-radius:50%;
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255,255,255,.95) 0 .9px, transparent 1.7px),
+    radial-gradient(circle at 68% 62%, rgba(233,213,255,.9) 0 .9px, transparent 1.7px),
+    radial-gradient(circle at 58% 22%, rgba(249,231,176,.95) 0 .7px, transparent 1.4px),
+    radial-gradient(circle at 26% 66%, rgba(255,255,255,.7) 0 .7px, transparent 1.4px),
+    radial-gradient(circle at 50% 50%, #2c1256 0%, #160829 58%, #0a0416 100%);
+  box-shadow:inset 0 0 10px rgba(168,85,247,.5), 0 0 14px rgba(124,58,237,.38);
+  animation:hcTwinkle 3.6s ease-in-out infinite; }
+.hc-svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.hc-orbit { fill:none; stroke:url(#hcArcGrad); stroke-width:1.6; stroke-linecap:round; stroke-dasharray:118 24 40 10; opacity:.95;
+  transform-origin:32px 32px; animation:hcOrbit 18s linear infinite; filter:drop-shadow(0 0 2px rgba(192,132,252,.9)); }
+.hc-tick { stroke:rgba(233,213,255,.34); stroke-width:.55; }
+.hc-tick-major { stroke:rgba(249,231,176,.95); stroke-width:1.15; filter:drop-shadow(0 0 1px rgba(249,231,176,.8)); }
+.hc-hand { stroke-linecap:round; transform-origin:32px 32px; transform-box:view-box; }
+.hc-hand-hour { stroke:url(#hcHandGrad); stroke-width:2.9; filter:drop-shadow(0 0 1.2px rgba(249,231,176,.85)); }
+.hc-hand-min { stroke:url(#hcHandGrad); stroke-width:2.2; filter:drop-shadow(0 0 1.2px rgba(249,231,176,.75)); }
+.hc-hand-sec { stroke:#f0abfc; stroke-width:1.15; filter:drop-shadow(0 0 2.2px rgba(240,171,252,.95)); }
+.hof-clock.hc-ready .hc-hand-sec { transition:transform .22s cubic-bezier(.3,1.6,.45,1); }
+.hof-clock.hc-ready .hc-hand-min { transition:transform .5s cubic-bezier(.3,1,.4,1); }
+.hof-clock.hc-ready .hc-hand-hour { transition:transform .7s cubic-bezier(.3,1,.4,1); }
+.hc-pin-glow { fill:rgba(240,171,252,.4); transform-origin:32px 32px; transform-box:view-box; animation:hcPin 2.8s ease-in-out infinite; }
+.hc-pin { fill:#fff4d6; }
+.hc-ripple { position:absolute; inset:-2px; border-radius:50%; border:1px solid rgba(249,231,176,.9); opacity:0; pointer-events:none; }
+.hc-ripple.go { animation:hcRipple 1s cubic-bezier(.2,.7,.3,1) 1; }
+.hc-read { display:flex; flex-direction:column; justify-content:center; gap:1px; min-width:0; }
+.hc-label { display:flex; align-items:center; gap:5px; font-size:9.5px; font-weight:600; letter-spacing:.3em; line-height:1.1; color:#d8b4fe; text-shadow:0 0 8px rgba(168,85,247,.65); }
+.hc-label .hc-sep { opacity:.55; }
+.hc-label .hc-finality { color:#f9e7b0; text-shadow:0 0 8px rgba(249,231,176,.55); }
+.hc-time { display:flex; align-items:baseline; gap:3px; font-family:"Bahnschrift","Segoe UI",system-ui,sans-serif; font-size:26px; font-weight:700; line-height:1.02; letter-spacing:.02em; font-variant-numeric:tabular-nums; font-feature-settings:"tnum"; }
+#hcHM { background:linear-gradient(100deg,#fff8e3 0%,#f6d58a 34%,#e9c4ff 66%,#b388ff 100%); background-size:200% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 0 9px rgba(168,85,247,.5)); animation:hcShine 7s linear infinite; }
+.hc-sec { font-size:12.5px; font-weight:700; color:#f0abfc; letter-spacing:.04em; min-width:19px; text-shadow:0 0 7px rgba(240,171,252,.7); }
+.hc-date { font-size:10px; letter-spacing:.1em; color:rgba(255,255,255,.62); line-height:1.15; white-space:nowrap; }
+body.sun-active .hof-clock { height:64px; }
+@keyframes hcAura { to { transform:rotate(360deg); } }
+@keyframes hcOrbit { to { transform:rotate(360deg); } }
+@keyframes hcTwinkle { 0%,100%{ opacity:.9; } 50%{ opacity:1; } }
+@keyframes hcPin { 0%,100%{ opacity:.45; transform:scale(.85); } 50%{ opacity:.95; transform:scale(1.15); } }
+@keyframes hcRipple { 0%{ opacity:.95; transform:scale(.72); } 100%{ opacity:0; transform:scale(1.65); } }
+@keyframes hcShine { from{ background-position:0% 0; } to{ background-position:-200% 0; } }
+
+/* 顶栏按钮快捷键角标（笔记按钮：Tab 唤出快捷轮盘） */
+.top-btn .btn-kbd { position:absolute; right:-3px; bottom:-3px; padding:1px 4px; border-radius:6px; font-size:9px; font-weight:700; line-height:1.3; letter-spacing:.02em; color:#dbeafe; background:rgba(13,22,42,.92); border:1px solid rgba(147,197,253,.55); box-shadow:0 1px 4px rgba(0,0,0,.45); pointer-events:none; }
+.top-btn.has-kbd:hover .btn-kbd { background:rgba(59,130,246,.42); color:#fff; }
+
+/* ==================== GTA5 风格快捷轮盘（Tab 唤出） ==================== */
+.radial-wheel { position:fixed; inset:0; z-index:99999; display:flex; flex-direction:column; align-items:center; justify-content:center; opacity:0; visibility:hidden; pointer-events:none; transition:opacity .16s ease, visibility .16s ease; }
+.radial-wheel.show { opacity:1; visibility:visible; pointer-events:auto; }
+.rw-veil { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 50%, rgba(10,12,22,.5) 0%, rgba(5,7,13,.84) 78%); -webkit-backdrop-filter:blur(7px) saturate(.85); backdrop-filter:blur(7px) saturate(.85); }
+.rw-stage { position:relative; width:min(560px,86vmin); height:min(560px,86vmin); flex:0 0 auto; transform:scale(.9); transition:transform .22s cubic-bezier(.2,.8,.3,1.12); }
+.radial-wheel.show .rw-stage { transform:scale(1); }
+.rw-ring { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.rw-deco { fill:none; stroke:rgba(147,197,253,.34); stroke-width:1.4; stroke-dasharray:2 9; opacity:0; transition:opacity .2s ease; transform-origin:280px 280px; }
+.rw-deco-in { stroke:rgba(255,255,255,.14); stroke-dasharray:1 6; }
+.radial-wheel.show .rw-deco { opacity:1; animation:rwSpin 44s linear infinite; }
+.radial-wheel.show .rw-deco-in { animation:rwSpinRev 60s linear infinite; }
+.rw-sector { fill:rgba(15,19,32,.82); stroke:rgba(255,255,255,.1); stroke-width:1.2; cursor:pointer; transition:fill .12s ease, stroke .12s ease; }
+.rw-sector.active { fill:url(#rwSectorOn); stroke:rgba(191,219,254,.95); stroke-width:2; filter:drop-shadow(0 0 8px rgba(96,165,250,.65)); }
+.rw-hub-ring { fill:rgba(8,10,18,.88); stroke:rgba(255,255,255,.16); stroke-width:1.2; }
+.rw-items { position:absolute; inset:0; pointer-events:none; }
+.rw-item { position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:4px; width:118px; padding:0; border:none; background:transparent; color:rgba(255,255,255,.82); font-family:inherit; cursor:pointer; pointer-events:none; transition:transform .14s cubic-bezier(.2,.8,.3,1.2), color .12s ease; }
+.rw-item-icon { font-size:30px; line-height:1; filter:grayscale(.25) saturate(.9); transition:filter .14s ease; text-shadow:0 2px 8px rgba(0,0,0,.55); }
+.rw-item-label { font-size:13px; font-weight:600; letter-spacing:.08em; white-space:nowrap; text-shadow:0 1px 6px rgba(0,0,0,.7); }
+.rw-item.active { color:#fff; transform:translate(-50%,-50%) scale(1.14); }
+.rw-item.active .rw-item-icon { filter:none; text-shadow:0 0 14px rgba(147,197,253,.9); }
+.rw-hub { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:40%; aspect-ratio:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; pointer-events:none; }
+.rw-hub-icon { font-size:34px; line-height:1; filter:drop-shadow(0 0 10px rgba(96,165,250,.8)); }
+.rw-hub-label { font-size:15px; font-weight:700; letter-spacing:.12em; color:#fff; }
+.rw-hub-desc { font-size:11px; color:var(--text-2); line-height:1.3; padding:0 10px; }
+.radial-wheel:not(.has-sel) .rw-hub-icon { color:#93c5fd; animation:rwPulse 2.4s ease-in-out infinite; }
+.rw-hint { position:absolute; left:50%; bottom:26px; transform:translateX(-50%); padding:7px 14px; border-radius:999px; background:rgba(10,13,22,.72); border:1px solid rgba(255,255,255,.12); font-size:12px; color:var(--text-2); white-space:nowrap; letter-spacing:.03em; pointer-events:none; }
+.rw-hint kbd { font-family:inherit; font-size:11px; font-weight:600; color:#dbeafe; padding:1px 6px; margin:0 2px; border-radius:5px; background:rgba(59,130,246,.22); border:1px solid rgba(147,197,253,.4); }
+@keyframes rwSpin { to { transform:rotate(360deg); } }
+@keyframes rwSpinRev { to { transform:rotate(-360deg); } }
+@keyframes rwPulse { 0%,100%{ opacity:.65; transform:scale(.94); } 50%{ opacity:1; transform:scale(1.06); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hc-aura, .hc-face, .hc-orbit, .hc-pin-glow, #hcHM, .radial-wheel.show .rw-deco, .radial-wheel:not(.has-sel) .rw-hub-icon { animation:none; }
+  .hof-clock.hc-ready .hc-hand-sec, .hof-clock.hc-ready .hc-hand-min, .hof-clock.hc-ready .hc-hand-hour, .rw-stage, .rw-item { transition:none; }
+  .hc-ripple.go { animation-duration:.01s; }
+}
