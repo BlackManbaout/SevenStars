@@ -6,7 +6,7 @@
 <title>七星启动器</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
-<link rel="stylesheet" href="/static/style.css?v=20261225h">
+<link rel="stylesheet" href="/static/style.css?v=20261225i">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <script src="/static/katex/katex.min.js"></script>
@@ -61,73 +61,16 @@
   </div>
 </header>
 
-<!-- 时钟（复刻桌面 Rainmeter 时钟插件 Jess in snow\Time and Date + 终焉之律者表盘）：
-     整块占位逻辑像素 left 1142 / top 81 / 376×325（1707 宽视口下 right:189px; top:81px），与插件窗口完全重合；文字照插件参数逐像素对齐：
-     大号日号 25（Gobold Bold，深色竖直渐变）· 整行大写月份 DECEMBER（Porter）· 左侧竖排星期 FRIDAY（Porter，逆时针 90°）· 白色 24 小时制 22:xx（Porter）· 细线。
-     插件本身没有表盘，终焉之律者表盘（124px：鎏金光环、星轨、星云白羽、罗马数字、60 分刻度、金钻时标、金叶形三针、行楷「终焉」）放在占位框右下空白区（x248–372 / y199–323），不遮挡任何插件文字。
-     点击任一可见元素（文字 / 表盘）即隐藏时钟并释放资源：停掉定时器、把表盘 SVG 从 DOM 摘下（CSS 动画与合成层随之停止），隐藏状态记入 localStorage；
-     隐藏后右上角留一个极淡的 ◷ 小按钮，点一下把表盘挂回并恢复走时。 -->
+<!-- 时钟（完全复刻桌面 Rainmeter 时钟插件 Jess in snow\Time and Date）：
+     整块占位逻辑像素 left 1142 / top 81 / 376×325（1707 宽视口下 right:189px; top:81px），与插件窗口完全重合；
+     只保留插件本身的 5 个元素并逐像素对齐：大号日号 25（Gobold Bold，深色竖直渐变）· 整行大写月份 DECEMBER（Porter）· 左侧竖排星期 FRIDAY（Porter，逆时针 90°）· 白色 24 小时制 22:xx（Porter）· 细线。
+     点击任一看得见的文字即隐藏时钟并释放资源（停掉定时器、整块 display:none），隐藏状态记入 localStorage；隐藏后右上角留一个极淡的 ◷ 小按钮，点一下恢复走时。 -->
 <div class="hof-clock" id="hofClock" title="点击隐藏时钟（释放资源）">
   <span class="hc-day-num" id="hcDay">25</span>
   <span class="hc-month" id="hcMon">DECEMBER</span>
   <span class="hc-week" id="hcWeek" aria-hidden="true">FRIDAY</span>
   <span class="hc-time" id="hcHM">22:10</span>
   <i class="hc-rule" aria-hidden="true"></i>
-  <span class="hc-dial" id="hcDial" aria-hidden="true">
-    <svg viewBox="0 0 200 200">
-      <defs>
-        <radialGradient id="hcDialBg" cx="50%" cy="40%" r="68%"><stop offset="0%" stop-color="#3d1e73" stop-opacity=".95"/><stop offset="52%" stop-color="#1d0f40" stop-opacity=".95"/><stop offset="100%" stop-color="#0b0620" stop-opacity=".96"/></radialGradient>
-        <radialGradient id="hcNebula" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#c084fc" stop-opacity=".5"/><stop offset="55%" stop-color="#7c3aed" stop-opacity=".18"/><stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/></radialGradient>
-        <linearGradient id="hcGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff7dc"/><stop offset="34%" stop-color="#f9e7b0"/><stop offset="68%" stop-color="#e7b45a"/><stop offset="100%" stop-color="#fff0c0"/></linearGradient>
-        <linearGradient id="hcGoldV" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff7dc"/><stop offset="46%" stop-color="#f5d27a"/><stop offset="100%" stop-color="#b9782a"/></linearGradient>
-        <linearGradient id="hcHandGold" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#c98b32"/><stop offset="50%" stop-color="#f9e7b0"/><stop offset="100%" stop-color="#fffdf2"/></linearGradient>
-        <linearGradient id="hcFeatherFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="52%" stop-color="#f3e8ff"/><stop offset="100%" stop-color="#c084fc"/></linearGradient>
-        <path id="hcArcPath" d="M 23.5 153.5 A 94 94 0 0 0 176.5 153.5"/>
-      </defs>
-      <!-- 头顶鎏金倾斜光环（终焉之律者标志） -->
-      <g class="hc-halo">
-        <ellipse cx="100" cy="14.5" rx="45" ry="11.5" transform="rotate(-9 100 14.5)"/>
-        <path class="hc-halo-star" d="M0 -5.6 L1.5 -1.5 L5.6 0 L1.5 1.5 L0 5.6 L-1.5 1.5 L-5.6 0 L-1.5 -1.5 Z" transform="translate(55.5 21.5) rotate(-9)"/>
-        <path class="hc-halo-star" d="M0 -4.2 L1.2 -1.2 L4.2 0 L1.2 1.2 L0 4.2 L-1.2 1.2 L-4.2 0 L-1.2 -1.2 Z" transform="translate(146 9.5) rotate(-9)"/>
-      </g>
-      <!-- 星轨外环 -->
-      <g class="hc-orbit">
-        <circle class="hc-orbit-ring" cx="100" cy="100" r="92"/>
-        <circle class="hc-orbit-dot" cx="100" cy="8" r="2.1"/>
-        <circle class="hc-orbit-dot" cx="192" cy="100" r="1.5"/>
-        <circle class="hc-orbit-dot" cx="8" cy="100" r="1.5"/>
-        <circle class="hc-orbit-dot" cx="100" cy="192" r="1.5"/>
-      </g>
-      <!-- 表盘本体：星空底色 + 星云 + 白羽 -->
-      <circle class="hc-dial-face" cx="100" cy="100" r="77" fill="url(#hcDialBg)"/>
-      <circle class="hc-dial-nebula" cx="72" cy="126" r="58" fill="url(#hcNebula)"/>
-      <g class="hc-dial-stars">
-        <circle cx="72" cy="56" r="1"/><circle cx="121" cy="45" r="1.3"/><circle cx="139" cy="64" r=".9"/><circle cx="61" cy="84" r="1"/>
-        <circle cx="131" cy="99" r=".8"/><circle cx="110" cy="131" r="1.1"/><circle cx="86" cy="137" r=".8"/><circle cx="66" cy="112" r=".8"/>
-        <circle cx="100" cy="70" r=".8"/><circle cx="147" cy="118" r=".9"/>
-      </g>
-      <path class="hc-dial-feather" d="M84 146 C71 137 60 120 60 102 C74 106 86 116 93 130 C95 137 92 143 84 146 Z"/>
-      <circle class="hc-rim" cx="100" cy="100" r="77"/>
-      <circle class="hc-rim-in" cx="100" cy="100" r="72.5"/>
-      <circle class="hc-rim-hair" cx="100" cy="100" r="47"/>
-      <!-- 60 分刻度（脚本生成）、八颗金钻时标（脚本生成）、四个罗马数字 -->
-      <g class="hc-dial-ticks" id="hcTicks"></g>
-      <g class="hc-studs" id="hcStuds"></g>
-      <text class="hc-num" x="100" y="46">XII</text>
-      <text class="hc-num" x="155" y="100">III</text>
-      <text class="hc-num" x="100" y="154">VI</text>
-      <text class="hc-num" x="45" y="100">IX</text>
-      <text class="hc-arc"><textPath href="#hcArcPath" startOffset="50%" text-anchor="middle">HERRSCHER OF FINALITY</textPath></text>
-      <!-- 金叶形时针 / 分针、鎏金秒针（尾端菱形配重）、紫晶轴心 -->
-      <g class="hc-hand hc-hand-hour" id="hcHandHour"><path d="M100 54 L104.6 92 L100 101 L95.4 92 Z"/></g>
-      <g class="hc-hand hc-hand-min" id="hcHandMin"><path d="M100 30 L103.3 88 L100 101 L96.7 88 Z"/></g>
-      <g class="hc-hand hc-hand-sec" id="hcHandSec"><line x1="100" y1="116" x2="100" y2="30"/><path class="hc-sec-tail" d="M100 112 L102.4 119 L100 123.5 L97.6 119 Z"/></g>
-      <circle class="hc-hub" cx="100" cy="100" r="5.8"/>
-      <circle class="hc-hub-gem" cx="100" cy="100" r="2.6"/>
-      <circle class="hc-dial-ripple" id="hcRipple" cx="100" cy="100" r="79"/>
-    </svg>
-    <em class="hc-script" aria-hidden="true">终焉</em>
-  </span>
 </div>
 <button class="hc-restore" id="hcRestore" type="button" title="显示时钟" aria-label="显示时钟" hidden>◷</button>
 
@@ -1117,6 +1060,6 @@
   <button class="btn ghost sun-shell-only" id="shellHideBtn" type="button" style="display:none;">隐藏到桌面（Ctrl+Alt+S）</button>
 </div>
 
-<script src="/static/app.js?v=20261225h"></script>
+<script src="/static/app.js?v=20261225i"></script>
 </body>
 </html>

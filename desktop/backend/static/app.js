@@ -7452,11 +7452,10 @@ function initRadialWheel(){
   window.__radialWheel={ open:openRadialWheel, close:closeRadialWheel, toggle:toggleRadialWheel, isOpen:isRadialWheelOpen, items:WHEEL_ITEMS, select:(i)=>paintWheelSel(i), activate:activateRadialWheel };
 }
 
-// 时钟（复刻桌面 Rainmeter 插件 Jess in snow\Time and Date + 终焉之律者表盘）：
-// 文字只维护插件本身的 4 个动态量：日号 25、整行大写月份 DECEMBER、竖排星期 FRIDAY、白色 24 小时制 22:xx（小时不补零、分钟两位）；细线是静态的。
-// 表盘：60 分刻度与 8 颗金钻时标脚本生成一次；金叶形时/分针每整分回弹走步，鎏金秒针每秒回弹且 59→00 顺时针越过 12 点不回摆；整分一圈涟漪。
-// 点击任一看得见的元素（文字 / 表盘）→ 隐藏并释放资源：停掉 200ms 定时器、把表盘 SVG 从 DOM 摘下（CSS 动画、滤镜、合成层随之全部停止），隐藏状态记入 localStorage；
-// 隐藏后右上角出现极淡的 ◷ 按钮，点一下把表盘原位挂回、重建定时器继续走时；页面切到后台时表盘 CSS 动画暂停，回前台恢复。
+// 时钟（完全复刻桌面 Rainmeter 插件 Jess in snow\Time and Date）：
+// 只维护插件本身的 4 个动态量：日号 25、整行大写月份 DECEMBER、竖排星期 FRIDAY、白色 24 小时制 22:xx（小时不补零、分钟两位）；细线是静态的。
+// 点击任一看得见的文字 → 隐藏并释放资源（停掉定时器、整块 display:none，隐藏状态记入 localStorage）；
+// 隐藏后右上角出现极淡的 ◷ 按钮，点一下恢复走时。
 function initHofClock(){
   const root=$('#hofClock'); if(!root) return;
   const elDay=$('#hcDay'), elMon=$('#hcMon'), elWeek=$('#hcWeek'), elHM=$('#hcHM'), restoreBtn=$('#hcRestore');
@@ -7464,92 +7463,41 @@ function initHofClock(){
   const pad=n=>n<10?'0'+n:''+n;
   const WK_EN=['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
   const MON_FULL=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
-  const NS='http://www.w3.org/2000/svg';
-  const dial=root.querySelector('#hcDial');
-  // 60 分刻度（圆心 100,100）：每 5 分加长加粗成整点刻度。只生成一次：隐藏时随表盘整块摘下，恢复时原样挂回
-  const ticks=root.querySelector('#hcTicks');
-  if(ticks && !ticks.childElementCount){
-    for(let i=0;i<60;i++){
-      const a=i*6*Math.PI/180, major=i%5===0, r0=major?63.4:66.2, r1=68.8;
-      const ln=document.createElementNS(NS,'line');
-      ln.setAttribute('x1',(100+r0*Math.sin(a)).toFixed(2)); ln.setAttribute('y1',(100-r0*Math.cos(a)).toFixed(2));
-      ln.setAttribute('x2',(100+r1*Math.sin(a)).toFixed(2)); ln.setAttribute('y2',(100-r1*Math.cos(a)).toFixed(2));
-      ln.setAttribute('class', major?'hc-tick major':'hc-tick');
-      ticks.appendChild(ln);
-    }
-  }
-  // 8 颗金钻时标（1/2/4/5/7/8/10/11 点方向；3/6/9/12 点为写在模板里的罗马数字）
-  const studs=root.querySelector('#hcStuds');
-  if(studs && !studs.childElementCount){
-    [1,2,4,5,7,8,10,11].forEach(h=>{
-      const a=h*30*Math.PI/180, x=(100+56*Math.sin(a)).toFixed(2), y=(100-56*Math.cos(a)).toFixed(2);
-      const pth=document.createElementNS(NS,'path');
-      pth.setAttribute('d','M0 -4.2 L2.4 0 L0 4.2 L-2.4 0 Z');
-      pth.setAttribute('class','hc-stud');
-      pth.setAttribute('transform','translate('+x+' '+y+') rotate('+(h*30)+')');
-      studs.appendChild(pth);
-    });
-  }
-  const hHand=root.querySelector('#hcHandHour'), mHand=root.querySelector('#hcHandMin'), sHand=root.querySelector('#hcHandSec'), ripple=root.querySelector('#hcRipple');
-  const setHand=(el, deg, snap)=>{
-    if(!el) return;
-    if(snap){ el.classList.add('snap'); el.style.transform='rotate('+deg.toFixed(2)+'deg)'; void el.getBoundingClientRect(); el.classList.remove('snap'); }
-    else el.style.transform='rotate('+deg.toFixed(2)+'deg)';
-  };
-  let timer=null, lastSec=-1, lastMin=-2, lastDay=-1, started=false, secRot=0, off=false;
+  let timer=null, lastKey='', off=false;
   const render=()=>{
     if(off) return;
-    const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds(), d=now.getDate();
-    if(s===lastSec) return;
-    const prevSec=lastSec; lastSec=s;
+    const now=new Date(), h=now.getHours(), m=now.getMinutes(), d=now.getDate();
+    const key=d+'|'+h+'|'+m;
+    if(key===lastKey) return;
+    lastKey=key;
     const hm=h+':'+pad(m);   // 照插件 "%#H:%M"：小时不补零、分钟两位
     if(elHM.textContent!==hm) elHM.textContent=hm;
-    // 秒针：连续累加角度（59→00 顺时针过 12 点不回摆）；首次渲染 / 切后台回来跳秒过大时直接吸附
-    if(sHand){
-      let snap=false;
-      if(prevSec<0){ secRot=s*6; snap=true; }
-      else { const ds=(s-prevSec+60)%60; if(ds>=1 && ds<=20) secRot+=ds*6; else { secRot=s*6; snap=true; } }
-      setHand(sHand, secRot, snap);
-    }
-    if(!started){ setHand(hHand, ((h%12)+m/60)*30, true); setHand(mHand, (m+s/60)*6, true); }
-    if(m!==lastMin || d!==lastDay){
-      const first=!started;
-      lastMin=m; lastDay=d;
-      if(elDay) elDay.textContent=pad(d);
-      if(elMon) elMon.textContent=MON_FULL[now.getMonth()];
-      if(elWeek) elWeek.textContent=WK_EN[now.getDay()];
-      if(!first){ setHand(hHand, ((h%12)+m/60)*30, false); setHand(mHand, (m+s/60)*6, false); }
-      if(!first && ripple && !RW_REDUCED){ ripple.classList.remove('go'); void ripple.getBoundingClientRect(); ripple.classList.add('go'); }
-      started=true;
-    }
+    if(elDay && elDay.textContent!==pad(d)) elDay.textContent=pad(d);
+    if(elMon && elMon.textContent!==MON_FULL[now.getMonth()]) elMon.textContent=MON_FULL[now.getMonth()];
+    if(elWeek && elWeek.textContent!==WK_EN[now.getDay()]) elWeek.textContent=WK_EN[now.getDay()];
   };
   const stop=()=>{ if(timer){ clearInterval(timer); timer=null; } };
-  // 隐藏：停表 + 摘掉表盘整块 SVG（CSS 动画/滤镜/合成层全部停止）
+  // 隐藏：停表 + 整块 display:none
   const hide=()=>{
     if(off) return;
     off=true; stop();
-    if(dial && dial.parentNode) dial.parentNode.removeChild(dial);
     root.classList.add('is-off');
     if(restoreBtn) restoreBtn.hidden=false;
     try{ localStorage.setItem('ssClockOff','1'); }catch(e){}
   };
-  // 恢复：表盘原位挂回、重建定时器、立即补一次渲染
+  // 恢复：重建定时器、立即补一次渲染
   const show=()=>{
-    if(!off) return;
+    if(off===false && !root.classList.contains('is-off')) return;
     off=false;
-    if(dial && !dial.parentNode) root.appendChild(dial);
     root.classList.remove('is-off');
     if(restoreBtn) restoreBtn.hidden=true;
     try{ localStorage.removeItem('ssClockOff'); }catch(e){}
-    lastSec=-1; lastMin=-2; lastDay=-1; started=false;
+    lastKey='';
     render();
-    if(!timer) timer=setInterval(render, 200);
+    if(!timer) timer=setInterval(render, 1000);
   };
-  root.addEventListener('click', e=>{ e.stopPropagation(); hide(); });        // 只有墨迹/表盘接收点击（CSS pointer-events:auto），空白处照常穿透
+  root.addEventListener('click', e=>{ e.stopPropagation(); hide(); });        // 只有文字墨迹接收点击（CSS pointer-events:auto），空白处照常穿透
   if(restoreBtn) restoreBtn.addEventListener('click', e=>{ e.stopPropagation(); show(); });
-  const syncPause=()=>{ root.classList.toggle('is-paused', !!document.hidden); };
-  document.addEventListener('visibilitychange', ()=>{ syncPause(); if(!document.hidden && !off){ lastSec=-1; render(); } });
-  syncPause();
   let offAtStart=false; try{ offAtStart = localStorage.getItem('ssClockOff')==='1'; }catch(e){}
-  if(offAtStart) hide(); else { render(); timer=setInterval(render, 200); }
+  if(offAtStart) hide(); else { render(); timer=setInterval(render, 1000); }
 }
