@@ -7466,8 +7466,8 @@ function initRadialWheel(){
 // ① 右上 Time and Date：日号 25、整行大写月份 DECEMBER、竖排星期 FRIDAY、白色 24 小时制 22:xx（小时不补零、分钟两位）；
 // ② 右下 Real'sWave：Format=%H'%M 的大号时间 00'10 + Format=%b.%d 的小号日期 Dec.26。
 // 交互：按住任一块的文字拖动即可移动（位置记入 localStorage，刷新后保持）；右键复位到插件原位；
-// 单击（没有拖动）→ 两块一起隐藏并释放资源（停掉定时器、整块 display:none，隐藏状态记入 localStorage）；
-// 隐藏后右上角出现 ◷ 按钮，点一下恢复走时。仅文字墨迹接收鼠标（CSS pointer-events:auto），空白处仍穿透。
+// 单击（没有拖动）→ 两块一起隐藏并释放资源（停掉定时器、整块 display:none；仅本次会话有效，刷新/重启后自动重新显示）；
+// 隐藏后右上角出现「◷ 显示时钟」胶囊按钮，点一下恢复走时并回到上次位置。仅文字墨迹接收鼠标（CSS pointer-events:auto），空白处仍穿透。
 function initHofClock(){
   const root=$('#hofClock'), wave=$('#hofWave'); if(!root) return;
   const elDay=$('#hcDay'), elMon=$('#hcMon'), elWeek=$('#hcWeek'), elHM=$('#hcHM'), restoreBtn=$('#hcRestore');
@@ -7495,14 +7495,14 @@ function initHofClock(){
     if(elWDate && elWDate.textContent!==wd) elWDate.textContent=wd;
   };
   const stop=()=>{ if(timer){ clearInterval(timer); timer=null; } };
-  // 隐藏：停表 + 整块 display:none
+  // 隐藏：停表 + 整块 display:none（只在本次会话生效，不写 localStorage：刷新/重启启动器后时钟照常显示，不会“什么都没有”）
   const hide=()=>{
     if(off) return;
     off=true; stop();
     root.classList.add('is-off');
     if(wave) wave.classList.add('is-off');
     if(restoreBtn) restoreBtn.hidden=false;
-    try{ localStorage.setItem('ssClockOff','1'); }catch(e){}
+    try{ localStorage.removeItem('ssClockOff'); }catch(e){}
   };
   // 恢复：重建定时器、立即补一次渲染
   const show=()=>{
@@ -7511,7 +7511,6 @@ function initHofClock(){
     root.classList.remove('is-off');
     if(wave) wave.classList.remove('is-off');
     if(restoreBtn) restoreBtn.hidden=true;
-    try{ localStorage.removeItem('ssClockOff'); }catch(e){}
     lastKey='';
     render();
     if(!timer) timer=setInterval(render, 1000);
@@ -7568,6 +7567,6 @@ function initHofClock(){
   applyPos(root, savedPos.top); applyPos(wave, savedPos.wave);
   makeDrag(root, 'top'); makeDrag(wave, 'wave');
   if(restoreBtn) restoreBtn.addEventListener('click', e=>{ e.stopPropagation(); show(); });
-  let offAtStart=false; try{ offAtStart = localStorage.getItem('ssClockOff')==='1'; }catch(e){}
-  if(offAtStart) hide(); else { render(); timer=setInterval(render, 1000); }
+  try{ localStorage.removeItem('ssClockOff'); }catch(e){}   // 清掉旧版遗留的隐藏状态
+  render(); timer=setInterval(render, 1000);
 }

@@ -2390,8 +2390,8 @@ body:has(#restoreWidget.show) .hof-clock { right:206px; }
 /* 隐藏态：整块 display:none，定时器清零，不再占任何资源 */
 .hof-clock.is-off { display:none; }
 /* 隐藏后右上角极淡的恢复按钮 */
-.hc-restore { position:fixed; top:104px; right:10px; z-index:19; width:30px; height:30px; padding:0; margin:0; border:1px solid rgba(255,255,255,.18); border-radius:50%; background:rgba(16,14,26,.42); color:rgba(255,255,255,.72); font:15px/28px "Segoe UI Symbol","Segoe UI",sans-serif; text-align:center; cursor:pointer; opacity:.62; box-shadow:0 2px 8px rgba(0,0,0,.28); transition:opacity .18s, background .18s, color .18s, transform .18s; }
-.hc-restore:hover { opacity:1; background:rgba(16,14,26,.72); color:#fbe9b8; transform:scale(1.08); }
+.hc-restore { position:fixed; top:92px; right:16px; z-index:21; display:inline-flex; align-items:center; justify-content:center; height:34px; padding:0 16px; margin:0; border:1px solid rgba(251,233,184,.5); border-radius:17px; background:rgba(16,14,26,.66); color:#fbe9b8; font:13px/32px "Microsoft YaHei","Segoe UI",sans-serif; letter-spacing:.6px; white-space:nowrap; cursor:pointer; opacity:.94; box-shadow:0 2px 12px rgba(0,0,0,.4); backdrop-filter:blur(6px); transition:opacity .18s, background .18s, color .18s, transform .18s; }
+.hc-restore:hover { opacity:1; background:rgba(30,24,48,.86); color:#fff3d0; transform:scale(1.04); }
 .hc-restore[hidden] { display:none; }
 /* 中等窗口宽度：保持同款外观等比缩小靠右上角，避免压到顶栏按钮 */
 @media (max-width:1480px) {
