@@ -2518,3 +2518,6 @@ body.floating-open *::after { animation-play-state: running !important; }
 @media (prefers-reduced-motion: reduce) {
   .radial-wheel, .rw-stage { transition:none; }
 }
+
+/* 名称悬停滑动看全名：滚动期间取消省略号截断，避免滚动时右端仍显示省略号 */
+.name-marquee-run { text-overflow: clip !important; }

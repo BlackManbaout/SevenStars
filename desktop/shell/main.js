@@ -374,12 +374,19 @@ function createWindow() {
   // 渲染失败 / 前端控制台错误落盘，便于排查透明窗口空白与报错
   const logFile = path.join(portableRoot(), 'debug.log');
   const dumpLog = (line) => { try { fs.appendFileSync(logFile, `[${new Date().toISOString()}] ${line}\n`); } catch (e) {} };
-  win.webContents.on('did-fail-load', (e, code, desc) => {
+  let pageLoaded = false;     // 主页是否真正加载完成（连接被拒的错误页不算）
+  const isMainFrame = (v) => v !== false;
+  win.webContents.on('did-start-navigation', (_e, _url, _inPlace, mainFrame) => {
+    if (isMainFrame(mainFrame)) pageLoaded = false;
+  });
+  win.webContents.on('did-fail-load', (e, code, desc, _url, mainFrame) => {
+    if (!isMainFrame(mainFrame)) return;
+    pageLoaded = false;
     dumpLog(`did-fail-load ${code} ${desc}`);
     // 后端未就绪 / 连接被拒（-102）、网络丢失（-109）：延迟重载重试，避免停在灰屏
     if ((code === -102 || code === -109) && loadRetryCount < 12) {
       loadRetryCount++;
-      setTimeout(() => { try { if (win && !win.isDestroyed()) win.loadURL(BASE_URL); } catch (_) {} }, 1500);
+      setTimeout(() => { try { if (win && !win.isDestroyed()) win.loadURL(BASE_URL); } catch (_) {} }, 900);
     }
   });
   win.webContents.on('console-message', (e, level, msg) => dumpLog(`renderer[${level}] ${msg}`));
@@ -390,20 +397,57 @@ function createWindow() {
   const bottomMost = () => { if (Date.now() - raiseAt < 1500) return; backendPost('shell/bottom'); };
   // show 后 Z 序稳定需要一帧：立即压底一次，300ms 后复检一次，避免被 show/focus 抬到普通层最前
   bottomMostSoon = () => { bottomMost(); setTimeout(bottomMost, 300); };
-  // 窗口先隐藏，等后端健康且页面加载完成再显示，避免首帧先露出深色底形成启动灰屏；
-  // 健康门控：后端未就绪时继续隐藏并轮询，不暴露失败页；8s 兜底强制显示，防止页面卡死永久不可见。
-  let shownOnce = false, forceShow = false;
-  const showWindow = async () => {
-    if (shownOnce || !win || win.isDestroyed()) return;
-    if (!forceShow && !(await backendHealthy())) { setTimeout(showWindow, 400); return; }
+  // 窗口先隐藏，等后端健康、页面加载成功且渲染进程确实画出首帧后再显示：
+  // 透明窗口在未完成首帧合成时被 showInactive 抬出，DWM 偶发残留整块灰屏/白屏（启动偶现灰屏根因）。
+  // 兜底只在「页面已加载成功」的前提下强制显示；未加载成功则继续重载恢复，绝不把错误页/空页显示出来。
+  const waitFirstPaint = () => new Promise(resolve => {
+    let done = false;
+    const fin = () => { if (!done) { done = true; resolve(); } };
+    try {
+      win.webContents.executeJavaScript(
+        'new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1))))', true
+      ).then(fin).catch(fin);
+    } catch (e) { fin(); }
+    setTimeout(fin, 800);
+  });
+  let shownOnce = false;
+  const showWindow = async (force) => {
+    if (shownOnce || !win || win.isDestroyed() || !pageLoaded) return;
+    if (!force && !(await backendHealthy())) { setTimeout(() => showWindow(false), 400); return; }
+    if (shownOnce || !win || win.isDestroyed() || !pageLoaded) return;
+    if (!force) await waitFirstPaint();
+    if (shownOnce || !win || win.isDestroyed() || !pageLoaded) return;
     shownOnce = true;
-    dumpLog('[shell] show -> showInactive force=' + forceShow);
+    dumpLog('[shell] show -> showInactive force=' + !!force + ' loaded=' + pageLoaded);
+    try { win.setBackgroundColor('#00000000'); } catch (e) {}
     win.showInactive();
     nativeSetIgnore(true);
     bottomMostSoon();
+    // 透明窗首帧被 DWM 合成成灰底时：轻推不透明度 + 前端重绘一帧，强制重新合成，消除残留灰屏
+    setTimeout(() => {
+      try {
+        if (!win || win.isDestroyed()) return;
+        win.setOpacity(0.99); win.setOpacity(1);
+        win.webContents.executeJavaScript('requestAnimationFrame(()=>{document.documentElement.style.opacity="0.999";requestAnimationFrame(()=>{document.documentElement.style.opacity="";});})').catch(()=>{});
+      } catch (e) {}
+    }, 60);
   };
-  win.webContents.once('did-finish-load', showWindow);
-  setTimeout(() => { forceShow = true; showWindow(); }, 8000);
+  win.webContents.on('did-finish-load', () => {
+    let ok = false;
+    try { ok = String(win.webContents.getURL() || '').startsWith(BASE_URL); } catch (e) {}
+    if (ok) { pageLoaded = true; showWindow(false); }
+  });
+  // 兜底看门狗：已加载但 8s 还没显示 → 强制显示；未加载（被拒/白页/崩溃）→ 重载恢复，始终不暴露灰屏
+  const showWatchdog = setInterval(() => {
+    if (shownOnce || !win || win.isDestroyed()) { clearInterval(showWatchdog); return; }
+    if (pageLoaded) { showWindow(true); return; }
+    if (loadRetryCount < 12) {
+      loadRetryCount++;
+      dumpLog('[shell] watchdog reload #' + loadRetryCount + ' (pageLoaded=false)');
+      try { win.loadURL(BASE_URL); } catch (e) {}
+    }
+  }, 4000);
+  setTimeout(() => { clearInterval(showWatchdog); }, 60000);
   win.on('hide', () => {
     // 窗口隐藏后允许 Chromium 后台节流，停住动画/定时器解码以省内存与 CPU；显示时再恢复
     try { win.webContents.setBackgroundThrottling(true); } catch (e) {}

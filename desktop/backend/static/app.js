@@ -7464,3 +7464,69 @@ function initRadialWheel(){
   window.addEventListener('resize', ()=>{ if(RW_OPEN){ rwGeo=null; refreshWheelGeo(); paintWheelSel(wheelIndexFromPoint(rwPX,rwPY), true); } }, {passive:true});
   window.__radialWheel={ open:openRadialWheel, close:closeRadialWheel, toggle:toggleRadialWheel, isOpen:isRadialWheelOpen, items:WHEEL_ITEMS, select:(i)=>paintWheelSel(i), activate:activateRadialWheel };
 }
+
+// ==================== 名称悬停滑动看全名（v1.0.8） ====================
+// 办公区（.od-name/.oa-name）、壁纸列表（.sort-name）、应用内文件浏览器（壁纸/图标/历史头像等子界面
+// .fs-name-text/.fs-dir-label/.fs-side-list li）、历史头像列表（.hist-btn 名称 span）等所有省略号名称：
+// 鼠标停在条目上且文字溢出时，文字自动向左缓慢滚到末尾，停一下再滚回开头；移开即复位。
+(function initNameMarquee(){
+  const NAME_SEL = '.od-name,.oa-name,.sort-name,.fs-name-text,.fs-dir-label,.sc-name-text,.img-preview-name';
+  const HOST_SEL = '.office-doc,.office-app,.sort-item,.fs-file,.fs-dir-item,.fs-side-list li,.hist-avatar-list .hist-btn,.img-preview-bar';
+  let active = null, raf = 0;
+  function pickName(target){
+    if(!target || !target.closest) return null;
+    const host = target.closest(HOST_SEL);
+    if(host){
+      if(host.matches('.hist-avatar-list .hist-btn')) return host.querySelector('span:not(.hist-thumb):not([class])') || host.querySelector('span:not(.hist-thumb)');
+      if(host.matches('.fs-side-list li')) return host;
+      return host.querySelector(NAME_SEL);
+    }
+    return target.closest(NAME_SEL);
+  }
+  function overflow(el){ return !!el && el.scrollWidth > el.clientWidth + 1; }
+  function stop(){
+    if(raf){ cancelAnimationFrame(raf); raf = 0; }
+    if(active){ try{ active.scrollLeft = 0; active.classList.remove('name-marquee-run'); }catch(e){} active = null; }
+  }
+  function start(el){
+    if(!el || el === active) return;
+    stop();
+    if(!overflow(el)) return;
+    active = el;
+    el.classList.add('name-marquee-run');
+    try{ el.scrollLeft = 0; }catch(e){}
+    const SPEED = 42; // px/s，慢速滚动便于阅读
+    let last = performance.now(), dir = 1, holdUntil = last + 450;
+    const tick = (now) => {
+      if(active !== el) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if(max <= 0){ raf = requestAnimationFrame(tick); return; }
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if(now >= holdUntil){
+        let next = el.scrollLeft + dir * SPEED * dt;
+        if(dir > 0 && next >= max){ next = max; dir = -1; holdUntil = now + 850; }
+        else if(dir < 0 && next <= 0){ next = 0; dir = 1; holdUntil = now + 650; }
+        el.scrollLeft = next;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+  document.addEventListener('pointerover', e => {
+    const el = pickName(e.target);
+    if(el) start(el);
+    else if(active) stop();
+  }, true);
+  document.addEventListener('pointerout', e => {
+    if(!active) return;
+    const to = e.relatedTarget;
+    if(!to || !active.contains(to)){
+      // 移出当前条目：若已移入另一个条目的名称，交给随后的 pointerover 处理
+      const next = pickName(to);
+      if(!next || next !== active) stop();
+    }
+  }, true);
+  window.addEventListener('blur', stop);
+  // 仅页面级滚动时复位；不能捕获元素自身的 scroll，否则文字滚动会立刻把自己停掉
+  window.addEventListener('scroll', () => { if(active) stop(); }, {passive:true});
+})();
