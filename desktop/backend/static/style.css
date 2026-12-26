@@ -2519,5 +2519,19 @@ body.floating-open *::after { animation-play-state: running !important; }
   .radial-wheel, .rw-stage { transition:none; }
 }
 
-/* 名称悬停滑动看全名：滚动期间取消省略号截断，避免滚动时右端仍显示省略号 */
-.name-marquee-run { text-overflow: clip !important; }
+/* 名称停留显示全名：自适应宽度小框，跟随暗色金色主题 */
+.ss-name-tip {
+  position: fixed; z-index: 2147483647; display: none;
+  width: max-content; max-width: min(560px, calc(100vw - 24px));
+  padding: 8px 12px; border-radius: 10px;
+  background: rgba(16, 15, 13, .97);
+  border: 1px solid rgba(212, 175, 55, .58);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .55), 0 0 0 1px rgba(0, 0, 0, .35);
+  color: #f6efdf; font-size: 13px; line-height: 1.5; font-weight: 500;
+  letter-spacing: .2px; text-align: left;
+  white-space: normal; overflow-wrap: anywhere; word-break: break-word;
+  pointer-events: none; opacity: 0; transform: translateY(4px);
+  transition: opacity .12s ease, transform .12s ease;
+}
+.ss-name-tip.show { opacity: 1; transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) { .ss-name-tip { transition: none; transform: none; } }
