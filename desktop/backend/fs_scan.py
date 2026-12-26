@@ -191,11 +191,13 @@ def _import_local_paths(paths, target, sub, names=None, frame_video=False):
         if ext not in ALLOWED_EXT:
             continue
         orig = _safe_filename(os.path.basename(src))
+        from core_utils import _strip_media_ext
         orig_stem, _orig_ext = os.path.splitext(orig)
+        orig_stem = _strip_media_ext(orig_stem)
         want = ''
         if names and idx < len(names):
             raw = str(names[idx] or '').strip()
-            want = _safe_filename(raw) if raw else ''
+            want = _safe_filename(_strip_media_ext(raw)) if raw else ''
         stem = (want or orig_stem or '素材')
         if frame_video and ext in video_ext:
             url = _video_first_frame_url(src, target, sub, stem)

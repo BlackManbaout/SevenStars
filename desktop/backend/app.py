@@ -32,6 +32,7 @@ import icon_extract
 # 纯计算工具（core_utils）：re-export 到本模块命名空间，调用处按原名引用。
 from core_utils import (
     _safe_filename, _strip_html_text, _parse_version, _is_newer, _valid_image,
+    _strip_media_ext, _collapse_dup_media_ext,
 )
 # 路径 / 目录层（paths）：环境根、目录常量、包根扫描、失效重定位、路径解析与落库规范化。
 # 注册表定位经 paths 钩子注入，避免 paths ↔ scan 循环；下方 scan 段定义后注册钩子。
@@ -214,6 +215,53 @@ def _migrate_legacy_ico_layout():
 
 
 _migrate_legacy_ico_layout()
+
+
+def _normalize_dup_media_exts():
+    """修复历史遗留的重复扩展名：素材目录里 a.mp4.mp4 → a.mp4，并同步改写 data.json 引用与显示名。
+    幂等，启动时执行；目标已存在同名文件时用 _unique_dst 避让，不覆盖任何现存文件。"""
+    data = load_data()
+    changed = False
+    for root in (UPLOAD_DIR, ICON_DIR, MUSIC_DIR):
+        if not os.path.isdir(root):
+            continue
+        for dp, _dirs, fns in os.walk(root):
+            for fn in list(fns):
+                new_fn = _collapse_dup_media_ext(fn)
+                if not new_fn or new_fn == fn:
+                    continue
+                src = os.path.join(dp, fn)
+                dst = os.path.join(dp, new_fn)
+                if os.path.normcase(src) == os.path.normcase(dst):
+                    continue
+                if os.path.exists(dst):
+                    stem, ext = os.path.splitext(new_fn)
+                    dst = _unique_dst(dp, stem, ext)
+                try:
+                    os.rename(src, dst)
+                except Exception:
+                    continue
+                old_url = _local_to_static_url(src)
+                new_url = _local_to_static_url(dst)
+                if old_url and new_url:
+                    _rewrite_url_refs(data, old_url, new_url)
+                    changed = True
+    for w in data.get('wallpapers', []) or []:
+        nm = str(w.get('name') or '')
+        nn = _collapse_dup_media_ext(nm)
+        if nn != nm:
+            w['name'] = nn
+            changed = True
+    ba = data.get('brand_anim')
+    if isinstance(ba, dict):
+        nm = str(ba.get('name') or '')
+        nn = _collapse_dup_media_ext(nm)
+        if nn != nm:
+            ba['name'] = nn
+            changed = True
+    if changed:
+        save_data(data)
+
 
 # 文档扫描噪声目录/文件名常量、用户文档区判定、`_doc_is_noise`、`DOC_EXT` 已迁至 documents.py（见顶部 re-export）。
 
@@ -1372,7 +1420,7 @@ def api_add_wallpaper():
     raw_name = (body.get('name') or '').strip()
     if not raw_name:
         raw_name = os.path.basename(urllib.parse.urlparse(url).path.rstrip('/')) or '壁纸'
-    name = _safe_filename(raw_name)[:60]
+    name = _safe_filename(_collapse_dup_media_ext(raw_name))[:60]
     if isinstance(body.get('group_ids'), list):
         gids = [str(x).strip() for x in body['group_ids'] if str(x).strip()]
     else:
@@ -1423,7 +1471,7 @@ def api_add_wallpapers_batch():
             _set_wall_groups(exist, _wall_group_ids(exist) + gids)
             reused += 1
             continue
-        name = _safe_filename(os.path.basename(urllib.parse.urlparse(url).path.rstrip('/')) or '壁纸')[:60]
+        name = _safe_filename(_collapse_dup_media_ext(os.path.basename(urllib.parse.urlparse(url).path.rstrip('/')) or '壁纸'))[:60]
         item = {"id": uuid.uuid4().hex, "name": name, "url": url, "rate": 1}
         if gids: _set_wall_groups(item, gids)
         data['wallpapers'].append(item)
@@ -1448,7 +1496,7 @@ def api_update_wallpaper(wid):
         return jsonify(ok=False, message='壁纸不存在')
     body = request.get_json(force=True, silent=True) or {}
     if 'name' in body and str(body['name']).strip():
-        item['name'] = _safe_filename(str(body['name']).strip())[:60]
+        item['name'] = _safe_filename(_collapse_dup_media_ext(str(body['name']).strip()))[:60]
     if 'cover' in body:
         cover = str(body['cover'] or '').strip()
         if cover:
@@ -1480,7 +1528,8 @@ def api_rename_upload():
     data = load_data()
     body = request.get_json(force=True, silent=True) or {}
     raw_url = str(body.get('url') or '')
-    name = _safe_filename(str(body.get('name') or '').strip())[:60]
+    # 名字里自带的媒体扩展名统一剥掉（a.mp4 / a.mp4.mp4 都当主干 a），扩展名只由原文件带一次
+    name = _safe_filename(_strip_media_ext(str(body.get('name') or '').strip()))[:60]
     kind = str(body.get('kind') or '')
     if not raw_url or not name: return jsonify(ok=False, message='缺少名称或地址')
     new_url = raw_url
@@ -1488,15 +1537,17 @@ def api_rename_upload():
     if local and os.path.isfile(local):
         ext = os.path.splitext(local)[1]
         directory = os.path.dirname(local)
-        new_fn = name + ext
-        idx = 1
-        while os.path.exists(os.path.join(directory, new_fn)):
-            new_fn = f"{name}_{idx}{ext}"; idx += 1
-        new_fp = os.path.join(directory, new_fn)
-        try:
-            os.rename(local, new_fp)
-        except Exception as e:
-            return jsonify(ok=False, message=f'重命名失败：{e}')
+        new_fp = os.path.join(directory, name + ext)
+        if os.path.normcase(os.path.abspath(new_fp)) != os.path.normcase(os.path.abspath(local)):
+            new_fn = name + ext
+            idx = 1
+            while os.path.exists(os.path.join(directory, new_fn)):
+                new_fn = f"{name}_{idx}{ext}"; idx += 1
+            new_fp = os.path.join(directory, new_fn)
+            try:
+                os.rename(local, new_fp)
+            except Exception as e:
+                return jsonify(ok=False, message=f'重命名失败：{e}')
         new_url = f"/static/uploads/{os.path.relpath(new_fp, UPLOAD_DIR).replace(chr(92), '/')}"
         _rewrite_url_refs(data, raw_url.split('?')[0], new_url)
     if kind == 'wallpaper':
@@ -1518,7 +1569,8 @@ def api_asset_rename():
     body = request.get_json(force=True, silent=True) or {}
     raw_path = str(body.get('path') or '').strip()
     raw_url = str(body.get('url') or '').strip().split('?')[0]
-    name = _safe_filename(str(body.get('name') or '').strip())[:60]
+    # 用户输入里若带了 .mp4 / .png / 甚至 .mp4.mp4，统一剥成主干；扩展名只按磁盘原文件补一次
+    name = _safe_filename(_strip_media_ext(str(body.get('name') or '').strip()))[:60]
     kind = str(body.get('kind') or '')
     if not name:
         return jsonify(ok=False, message='缺少新名称')
@@ -1529,17 +1581,20 @@ def api_asset_rename():
         return jsonify(ok=False, message='该文件不在可管理素材目录内')
     ext = os.path.splitext(local)[1]  # 含点的原扩展名，原样保留（.png/.mp4 等）
     directory = os.path.dirname(local)
-    new_fn = name + ext
-    idx = 1
-    while os.path.exists(os.path.join(directory, new_fn)):
-        new_fn = f"{name}_{idx}{ext}"; idx += 1
-    new_fp = os.path.join(directory, new_fn)
+    new_fp = os.path.join(directory, name + ext)
     old_url = raw_url or _local_to_static_url(local)
-    try:
-        os.rename(local, new_fp)
-    except Exception as e:
-        return jsonify(ok=False, message=f'重命名失败：{e}')
-    new_url = _local_to_static_url(new_fp)
+    # 目标路径与源文件相同（只改显示名 / 大小写差异）：不做磁盘改名，避免重名避让生成 *_1.mp4
+    if os.path.normcase(os.path.abspath(new_fp)) != os.path.normcase(os.path.abspath(local)):
+        new_fn = name + ext
+        idx = 1
+        while os.path.exists(os.path.join(directory, new_fn)):
+            new_fn = f"{name}_{idx}{ext}"; idx += 1
+        new_fp = os.path.join(directory, new_fn)
+        try:
+            os.rename(local, new_fp)
+        except Exception as e:
+            return jsonify(ok=False, message=f'重命名失败：{e}')
+    new_url = _local_to_static_url(new_fp) or old_url
     _rewrite_url_refs(data, old_url, new_url)
     if kind == 'wallpaper':
         wid = str(body.get('id') or '')
@@ -2640,6 +2695,10 @@ if __name__ == '__main__':
     try:
         PORT = _pick_server_port(PORT)
         _kill_old_instances()
+        try:
+            _normalize_dup_media_exts()
+        except Exception:
+            pass
         threading.Thread(target=_ensure_we_rule, daemon=True).start()
         threading.Thread(target=_overlay_watchdog, daemon=True).start()
         threading.Thread(target=_hotzone_passthrough_guard, daemon=True).start()

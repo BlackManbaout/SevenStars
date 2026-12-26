@@ -1580,9 +1580,13 @@ function assetBaseName(url){
   const raw = String(url || '').split('/').pop() || '';
   try { return decodeURIComponent(raw); } catch(e) { return raw; }
 }
-// 去掉文件名末尾扩展名，保留主干（改名输入框默认值用，后缀由后端保留）。
+// 去掉文件名末尾所有媒体扩展名，保留主干（改名输入框默认值用，后缀由后端按原文件补一次）。
+// 支持重复叠加：'a.mp4.mp4' → 'a'，避免改名后越改越多扩展名。
 function stripExt(name){
-  return String(name || '').replace(/\.[^.]+$/, '');
+  let s = String(name || '');
+  const re = /\.(mp4|webm|png|jpe?g|gif|webp|bmp|ico|svg)$/i;
+  while(re.test(s)) s = s.replace(re, '');
+  return s;
 }
 function openImagePreview(url, name){
   if(!url) return;
@@ -2412,7 +2416,7 @@ function fsMakeFileEl(f, viewOnly, AUDIO_EXT){
       : `<video class="fs-video" muted playsinline preload="none" src="${src}"></video>`;
   }
   const canRename = FS_RENAME_KINDS.has(fsState.kind);
-  const stem = f.name.replace(/\.[^.]+$/, '');
+  const stem = stripExt(f.name);
   const renameBtn = canRename ? '<button type="button" class="fs-rename" title="重命名（保留后缀）">✏️</button>' : '';
   el.innerHTML = `<div class="fs-thumb">${thumb}</div><div class="fs-name"><span class="fs-name-text" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</span>${renameBtn}</div>${viewOnly ? '' : '<div class="fs-check">✓</div>'}`;
   const vid = el.querySelector('.fs-video');

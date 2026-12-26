@@ -12,6 +12,33 @@ def _safe_filename(name):
     return name.strip().strip('.') or '未命名'
 
 
+# 素材类扩展名：重命名 / 导入时用它们识别并收敛重复叠加的后缀（a.mp4.mp4 → a.mp4）
+_MEDIA_EXTS = ('mp4', 'webm', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'svg')
+_MEDIA_EXT_RE = re.compile(r'\.(?:' + '|'.join(_MEDIA_EXTS) + r')$', re.I)
+
+
+def _strip_media_ext(name):
+    """循环剥掉末尾所有媒体扩展名，只留主干：'a.mp4.mp4' → 'a'，'b.png' → 'b'。"""
+    s = str(name or '').strip()
+    while True:
+        m = _MEDIA_EXT_RE.search(s)
+        if not m:
+            break
+        s = s[:m.start()]
+    return s
+
+
+def _collapse_dup_media_ext(filename):
+    """把重复叠加的媒体扩展名收敛成最后一个扩展名：'a.mp4.mp4' → 'a.mp4'。无扩展名原样返回。"""
+    s = str(filename or '').strip()
+    m = _MEDIA_EXT_RE.search(s)
+    if not m:
+        return s
+    ext = m.group(0).lower()
+    stem = _strip_media_ext(s)
+    return (stem or '未命名') + ext
+
+
 def _strip_html_text(t):
     t = re.sub(r'<[^>]+>', ' ', t or '')
     for ent, ch in (('&nbsp;', ' '), ('&amp;', '&'), ('&lt;', '<'), ('&gt;', '>'), ('&quot;', '"'), ('&#39;', "'")):

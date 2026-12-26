@@ -14,7 +14,7 @@ import uuid
 import paths
 from paths import (UPLOAD_DIR, ICON_DIR, MUSIC_DIR, COVER_APPS_DIR,
                    WALLPAPER_DIR, AVATAR_DIR, AUDIO_DIR, SHOT_DIR)
-from core_utils import _safe_filename
+from core_utils import _safe_filename, _strip_media_ext
 
 # 素材/上传允许的扩展名白名单（无点小写），文件清单、上传归类、去重段共用单一来源。
 ALLOWED_EXT = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'mp4', 'webm', 'mp3', 'flac', 'wav', 'm4a', 'ogg'}
@@ -196,8 +196,9 @@ def _find_dup_by_hash(directory, src_fp):
 
 
 def _unique_dst(target, stem, ext):
-    """在 target 目录里避让重名，返回可用完整路径；重名依次加 (2)(3)…"""
-    stem = _safe_filename(stem) or '未命名'
+    """在 target 目录里避让重名，返回可用完整路径；重名依次加 (2)(3)…
+    主干若已带媒体扩展名（如名字里手打了 .mp4）先剥掉，保证落盘只有一个扩展名。"""
+    stem = _safe_filename(_strip_media_ext(stem)) or '未命名'
     dst = os.path.join(target, stem + ext)
     if not os.path.exists(dst):
         return dst
